@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { ActivityCard, BlankRow, Heading, listNames, PlaceCard, Stars } from '../components/cards'
 import { Icon } from '../components/Icons'
 import type { IconName } from '../components/Icons'
 import { Cover } from '../components/Photo'
+import { PictureSheet } from '../components/PictureSheet'
 import { MiniMap } from '../components/TownMap'
 import { AvatarStack, Button, Card, IconButton } from '../components/ui'
 import { places } from '../data/places'
@@ -27,6 +29,7 @@ const trust = { official: { title: 'From an official source', body: 'These detai
 
 export function PlaceScreen({ place, onCheckIn, onShowMap }: { place: Place; onCheckIn: () => void; onShowMap: () => void }) {
   const { me, feed, peopleAt, saved, toggleSaved, say } = useApp()
+  const [adding, setAdding] = useState(false)
   const scroller = useScrollMemory(`place-${place.id}`)
   const people = peopleAt(place.id)
   const visits = feed.filter((c) => c.placeId === place.id)
@@ -62,7 +65,8 @@ export function PlaceScreen({ place, onCheckIn, onShowMap }: { place: Place; onC
               <p className="mt-1 text-small"><Stars id={place.id} /></p>
             </div>
           </header>
-          <p className="px-4 pt-2 text-small text-muted">{place.photo ? <>Photo by {place.photo.by}, {place.photo.licence}. <Out href={place.photo.source}>Source</Out></> : 'A drawing, not this place. We only show photos we have permission to use.'}</p>
+          <p className="px-4 pt-2 text-small text-muted">{place.shots?.[0] ? <>Photo by {place.shots[0].credit}, shared with permission.</> : place.photo ? <>Photo by {place.photo.by}, {place.photo.licence}. <Out href={place.photo.source}>Source</Out></> : 'A drawing, not this place. We only show photos we have permission to use.'} {me && <button type="button" onClick={() => setAdding(true)} className="py-1 font-semibold text-action underline underline-offset-2">Add a photo</button>}</p>
+          {adding && <PictureSheet kind="place" place={place} onClose={() => setAdding(false)} />}
 
           <div className="flex flex-col gap-8 px-4 pt-4">
             <section>
@@ -90,7 +94,7 @@ export function PlaceScreen({ place, onCheckIn, onShowMap }: { place: Place; onC
               </Card>
               <div className="mt-3 flex gap-3 rounded-card border border-line bg-surface p-4">
                 <span className={place.status === 'listed' ? 'text-danger' : 'text-action'}><Icon name={place.status === 'listed' ? 'alert' : 'check'} size={24} /></span>
-                <p className="text-small text-muted"><strong className="block text-body text-text">{trust[place.status].title}</strong>{trust[place.status].body} Checked {day(place.checked)} at <Out href={place.source}>{site(place.source)}</Out>.</p>
+                <p className="text-small text-muted"><strong className="block text-body text-text">{trust[place.status].title}</strong>{trust[place.status].body} Checked {day(place.checked)}{place.source.startsWith('http') && <> at <Out href={place.source}>{site(place.source)}</Out></>}.</p>
               </div>
             </section>
 

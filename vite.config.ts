@@ -8,7 +8,7 @@ const policy = (api: string): Plugin => ({
   name: 'content-security-policy',
   apply: 'build',
   transformIndexHtml: () => [
-    { tag: 'meta', injectTo: 'head-prepend', attrs: { 'http-equiv': 'Content-Security-Policy', content: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self' ${api}; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'` } },
+    { tag: 'meta', injectTo: 'head-prepend', attrs: { 'http-equiv': 'Content-Security-Policy', content: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: ${api}; font-src 'self'; connect-src 'self' ${api}; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'` } },
     { tag: 'meta', injectTo: 'head-prepend', attrs: { name: 'referrer', content: 'no-referrer' } },
   ],
 })

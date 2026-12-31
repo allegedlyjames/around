@@ -18,6 +18,10 @@ export interface Place {
   status: 'official' | 'mapped' | 'listed' | 'local'
   source: string
   checked: string
+  /** Approved photos people sent in, newest first. */
+  shots?: { path: string; credit: string }[]
+  /** Closed, duplicate or removed by the founder. Old stamps still work. */
+  hidden?: boolean
   /** Only a real, licensed photo of this place, saved as public/places/<id>-480.webp and -960.webp. */
   photo?: { by: string; licence: string; source: string }
   phone?: string
@@ -48,6 +52,10 @@ export interface Person {
   name: string | null
   bio: string
   look: number
+  /** A random file name in the public avatars bucket. */
+  avatar?: string | null
+  /** True for one account only. Decided by the database. */
+  founder?: boolean
 }
 
 export type Audience = 'friends' | 'private'
@@ -67,7 +75,7 @@ export interface CheckIn {
   comments: Comment[]
 }
 
-export interface Author { name: string | null; look: number }
+export interface Author { name: string | null; look: number; avatar?: string | null; founder?: boolean }
 export interface Comment { id: string; mine: boolean; by: Author; text: string; at: string }
 
 export interface Collection {
@@ -82,7 +90,7 @@ export type BadgeShape = 'round' | 'hex' | 'arch' | 'shield' | 'diamond' | 'scal
 
 /** How a badge is earned. The server counts; see private.badge_value in supabase/schema.sql. */
 export type BadgeRule = { target: number } & (
-  | { kind: 'checkins' | 'distinct' | 'days' | 'weeks' | 'categories' | 'seasons' | 'company' | 'photos' | 'friends' | 'saves' | 'reviews' | 'tips' | 'helpful' | 'comments' | 'likes' | 'corrections' | 'mayor' }
+  | { kind: 'checkins' | 'distinct' | 'days' | 'weeks' | 'categories' | 'seasons' | 'company' | 'photos' | 'friends' | 'saves' | 'reviews' | 'tips' | 'helpful' | 'comments' | 'likes' | 'corrections' | 'mayor' | 'founder' }
   | { kind: 'places' | 'same_place'; category: CategoryId }
   | { kind: 'place'; place: string }
   | { kind: 'any_of'; places: string[] }
@@ -100,6 +108,7 @@ export interface BadgeDefinition {
   category: 'Firsts' | 'Exploration' | 'Coming back' | 'Seasons' | 'Food and drink' | 'Shops' | 'Outdoors' | 'Recreation' | 'Culture' | 'Community' | 'Rare finds'
   rarity: Rarity
   hidden?: boolean
+  paused?: boolean
   shape: BadgeShape
   scene: string
   rule: BadgeRule

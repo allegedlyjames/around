@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { removeAllPhotos, rpc } from '../api'
+import { forgetPictures, rpc } from '../api'
 import { Screen } from '../components/AppShell'
 import { BadgeArt } from '../components/BadgeArt'
 import { Mark } from '../components/Brand'
 import { ActivityCard, BlankRow, CollectionCard, Heading, nameOf, PlaceCard, SignInCard } from '../components/cards'
 import { Icon } from '../components/Icons'
 import { Photo } from '../components/Photo'
+import { PictureSheet } from '../components/PictureSheet'
 import { Stamp } from '../components/Stamp'
 import { MiniMap } from '../components/TownMap'
-import { Avatar, Button, Card, IconButton, Modal, Sheet } from '../components/ui'
+import { Avatar, Button, Card, FounderMark, IconButton, Modal, Sheet } from '../components/ui'
 import { badges } from '../data/badges'
 import { categories, collections, placeById, places } from '../data/places'
 import type { Place } from '../data/types'
@@ -41,7 +42,7 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
   const [problem, setProblem] = useState('')
   const erase = async () => {
     setBusy(true)
-    try { if (me) await removeAllPhotos(me.id); await rpc('delete_my_account') } catch { setBusy(false); return setProblem("Your account wasn't deleted. Check your connection and try again.") }
+    try { await forgetPictures('everything'); await rpc('delete_my_account') } catch { setBusy(false); return setProblem("Your account wasn't deleted. Check your connection and try again.") }
     await signOut()
     say('Your account is deleted')
     go('map')
@@ -58,7 +59,8 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
 
 export function ProfileScreen() {
   const { me, checkIns, saved, friends, blocked, points, earned: won, act, signOut, say } = useApp()
-  const [open, setOpen] = useState<'edit' | 'delete' | 'out' | null>(null)
+  const [open, setOpen] = useState<'edit' | 'delete' | 'out' | 'everywhere' | null>(null)
+  const [picture, setPicture] = useState(false)
   if (!me) return <Screen title="Profile"><SignInCard art={<Mark size={110} />} title="Your story starts here" body="Sign up for a profile, a passport and a place to keep your favourites." /><About /></Screen>
 
   const visited = new Set(checkIns.map((c) => c.placeId))
@@ -80,9 +82,10 @@ export function ProfileScreen() {
       <header>
         <div className="relative h-44 overflow-hidden bg-brand sm:rounded-b-card"><Photo id="road" size="wide" eager decorative /></div>
         <div className="relative px-4">
-          <div className="-mt-14 flex items-end justify-between"><Avatar person={me} size={112} /><Button variant="secondary" className="min-h-11" onClick={() => setOpen('edit')}>Edit profile</Button></div>
-          <h2 className="mt-1 text-[2rem] leading-tight font-extrabold tracking-tight">{nameOf(me)}</h2>
+          <div className="-mt-14 flex items-end justify-between"><button type="button" aria-label="Change your picture" onClick={() => setPicture(true)} className="relative rounded-full"><Avatar person={me} size={112} /><span className="absolute right-0 bottom-0 grid size-9 place-items-center rounded-full border-2 border-surface bg-action text-on-brand"><Icon name="camera" size={18} /></span></button><Button variant="secondary" className="min-h-11" onClick={() => setOpen('edit')}>Edit profile</Button></div>
+          <h2 className="mt-1 text-[2rem] leading-tight font-extrabold tracking-tight">{nameOf(me)}<FounderMark of={me} size={26} /></h2>
           <p className="text-muted">{me.username}</p>
+          {me.founder && <p className="mt-1 inline-block rounded-control bg-brand px-2.5 py-1 text-small font-bold text-on-brand">Founder and CEO of around</p>}
           {me.bio && <p className="mt-1 text-title leading-snug">{me.bio}</p>}
           <p className="mt-2 text-small text-muted">{plural(friends.length, 'friend')}, {plural(checkIns.length, 'check-in')}, {plural(points, 'point')}</p>
         </div>
@@ -111,17 +114,20 @@ export function ProfileScreen() {
       {blocked.length > 0 && <section><Heading>Blocked people</Heading><Card className="divide-y divide-line">{blocked.map((p) => <div key={p.id} className="flex min-h-14 items-center justify-between gap-3 px-4"><span className="font-semibold">{nameOf(p)}</span><button type="button" onClick={() => void act(() => rpc('set_blocked', { person: p.id, block: false }), `${nameOf(p)} unblocked`)} className="min-h-11 font-semibold text-action">Unblock</button></div>)}</Card></section>}
 
       <Settings />
-      {me.moderator && <Button block variant="secondary" onClick={() => go('moderation')}>Open moderation</Button>}
+      {me.moderator && <Button block onClick={() => go(me.founder ? 'console' : 'moderation')}>{me.founder ? 'Open the founder console' : 'Open moderation'}</Button>}
       <About />
       <section>
         <Heading>Account</Heading>
         <Card className="divide-y divide-line overflow-hidden">
           <button type="button" className={row} onClick={() => setOpen('out')}>Sign out</button>
+          <button type="button" className={row} onClick={() => setOpen('everywhere')}>Sign out on every device</button>
           <button type="button" className={row} onClick={() => void download()}>Download my data</button>
-          <button type="button" className={`${row} text-danger`} onClick={() => setOpen('delete')}>Delete my account</button>
+          {!me.founder && <button type="button" className={`${row} text-danger`} onClick={() => setOpen('delete')}>Delete my account</button>}
         </Card>
       </section>
       {open === 'edit' && <Sheet title="Edit profile" onClose={() => setOpen(null)}><ProfileForm button="Save profile" onSaved={() => { setOpen(null); say('Profile saved') }} /></Sheet>}
+      {picture && <PictureSheet kind="avatar" onClose={() => setPicture(false)} />}
+      {open === 'everywhere' && <Modal title="Sign out everywhere?" body="Every phone and browser signed in to your account will need your password again, including this one. Other devices can take up to an hour." confirmLabel="Sign out" onClose={() => setOpen(null)} onConfirm={() => void signOut(true).then(() => go('map'))} />}
       {open === 'delete' && <DeleteAccount onClose={() => setOpen(null)} />}
       {open === 'out' && <Modal title="Sign out?" body="Your check-ins and friends will be here when you come back." confirmLabel="Sign out" onClose={() => setOpen(null)} onConfirm={() => void signOut()} />}
     </Screen>

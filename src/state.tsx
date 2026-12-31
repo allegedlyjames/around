@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { accountsReady, AppError, arrival, forgetSession, hasSession, removePhotos, rpc, shrink, signOut as endSession, uploadPhoto, visit } from './api'
-import { badges } from './data/badges'
+import { accountsReady, AppError, arrival, forgetSession, hasSession, removePhotos, rpc, shrink, signOut as endSession, upload, visit } from './api'
+import { badges, updateBadges } from './data/badges'
+import { updatePlaces } from './data/places'
 import type { Audience, BadgeDefinition, CheckIn, Comment, Person } from './data/types'
 
 export const NAME_MAX = 24
@@ -55,6 +56,10 @@ interface AppState {
   sharing: string | null
   nearby: Spot[]
   ratings: Record<string, Rating>
+  /** Goes up when places or badges change, so screens draw again. */
+  version: number
+  announcement: string
+  loadContent: () => Promise<void>
   loadRatings: () => Promise<void>
   person: (id: string) => Person | undefined
   peopleAt: (placeId: string) => Person[]
@@ -65,10 +70,13 @@ interface AppState {
   like: (item: CheckIn) => void
   removeCheckIn: (item: CheckIn) => Promise<boolean>
   checkIn: (placeId: string, audience: Audience, caption: string, photo: File | null) => Promise<{ points: number; badges: BadgeDefinition[] }>
-  signOut: () => Promise<void>
+  signOut: (everywhere?: boolean) => Promise<void>
   toast: string | null
   say: (message: string) => void
 }
+
+interface Content { places: Parameters<typeof updatePlaces>[0]; photos: Parameters<typeof updatePlaces>[1]; badges: Parameters<typeof updateBadges>[0]; announcement: string | null }
+const CONTENT = 'around.content'
 
 const Ctx = createContext<AppState | null>(null)
 
@@ -110,6 +118,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (accountsReady) await visit<Record<string, Rating>>('ratings').then(setRatings, () => undefined)
   }, [])
   useEffect(() => { void loadRatings() }, [loadRatings])
+
+  /* What the founder changed since this version was built. Kept on the phone so it also works offline. */
+  const [version, setVersion] = useState(0)
+  const [announcement, setAnnouncement] = useState('')
+  const lay = useCallback((c: Content) => {
+    updatePlaces(c.places, c.photos)
+    updateBadges(c.badges)
+    setAnnouncement(c.announcement ?? '')
+    setVersion((v) => v + 1)
+  }, [])
+  const loadContent = useCallback(async () => {
+    if (!accountsReady) return
+    try {
+      const c = await visit<Content>('content')
+      lay(c)
+      localStorage.setItem(CONTENT, JSON.stringify(c))
+    } catch { /* The copy that ships with the app is still there. */ }
+  }, [lay])
+  useEffect(() => {
+    try { const kept = localStorage.getItem(CONTENT); if (kept) lay(JSON.parse(kept) as Content) } catch { /* Start from the shipped copy. */ }
+    void loadContent()
+  }, [lay, loadContent])
 
   /* Catch up when someone comes back to the app. */
   useEffect(() => {
@@ -162,7 +192,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     unread: (remote?.notifications ?? []).filter((n) => !n.read).length,
     sharing: remote?.sharing ?? null,
     nearby: remote?.nearby ?? [],
-    ratings, loadRatings,
+    ratings, loadRatings, version, announcement, loadContent,
     person: (id) => lists.people.get(id),
     /* "There" means a check-in within three hours. It is never a live position. */
     peopleAt: (placeId) => [...new Set(lists.feed.filter((c) => c.placeId === placeId && minutesSince(c.at) < RECENT_MINUTES).map((c) => c.personId))].flatMap((id) => lists.people.get(id) ?? []),
@@ -182,7 +212,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (item.photo) await removePhotos([item.photo]).catch(() => undefined)
     }, 'Check-in removed'),
     checkIn: async (place, audience, caption, picture) => {
-      const photo = picture && remote ? await uploadPhoto(remote.profile.id, await shrink(picture)) : null
+      const photo = picture && remote ? await upload('check_in', await shrink(picture)) : null
       let won: { points: number; badges: string[] }
       try { won = await rpc('check_in', { place, audience, caption, photo }) } catch (e) {
         if (photo) await removePhotos([photo]).catch(() => undefined)
@@ -191,8 +221,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await refresh()
       return { points: won.points, badges: badges.filter((b) => won.badges.includes(b.id)) }
     },
-    signOut: async () => {
-      await endSession()
+    signOut: async (everywhere = false) => {
+      await endSession(everywhere)
       leave()
     },
   }

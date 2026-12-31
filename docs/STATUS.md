@@ -6,7 +6,8 @@
 Accounts, profile, one-time tutorial, check-ins with photos, passport, saved places, collections, friends by username,
 likes, comments, reviews and ratings, tips and helpful votes, corrections, mayorships (opt-in, 30 days, at least 3 different days),
 notifications inside the app, 118 badges, points and levels, reports, moderation, time-limited friends-only location sharing,
-data download and account deletion. Every write goes through a database function; clients can't write to any table.
+profile pictures with crop and zoom, place suggestions, place photos with approval, a founder console with an activity log,
+data download and account deletion. See `docs/SECURITY.md`. Every write goes through a database function; clients can't write to any table.
 
 ## Hosting
 Supabase project `around` (Canada, free plan). GitHub Pages publishes `main` through `.github/workflows/pages.yml`.
@@ -21,7 +22,7 @@ HSTS and frame-ancestors aren't available there; the app refuses to run inside a
 
 ## Known limits
 Check-ins rely on honesty: they are limited per hour and per day, but position is not verified.
-Approved corrections are recorded, then someone edits `src/data/places.json`. Photos aren't scanned automatically:
+Corrections and closures are made in the founder console and reach everyone at once. Photos aren't scanned automatically:
 three different reports hide something until a moderator looks. No push notifications.
 
 ## Places
@@ -40,4 +41,4 @@ Check-ins are Only me unless someone picks Approved friends, and the database ac
 of a review or tip, never the time. Profile has Make everything private.
 
 ## Adding a moderator
-In Supabase, SQL editor: `insert into private.moderators select id from public.profiles where username = 'their_username';`
+Founder console, People, pick the person, Make moderator.

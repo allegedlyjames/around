@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ChangeEvent, ReactNode, SyntheticEvent } from 'react'
 import { openPhoto, rpc } from '../api'
-import { looks } from '../data/looks'
-import { categories, placeById } from '../data/places'
+import { categories, listed, placeById } from '../data/places'
 import type { CheckIn, Collection, Person, Place } from '../data/types'
 import { go } from '../router'
 import { timeAgo, useApp } from '../state'
@@ -10,8 +9,7 @@ import { Icon } from './Icons'
 import { CategoryTile } from './MapMarker'
 import { Cover } from './Photo'
 import { Spot } from './PlaceArt'
-import { Portrait } from './Portrait'
-import { Avatar, AvatarStack, Button, IconButton, Sheet } from './ui'
+import { Avatar, AvatarStack, Button, FounderMark, IconButton, Sheet } from './ui'
 
 export const categoryLabel = (id: string) => categories.find((c) => c.id === id)?.label ?? ''
 export const nameOf = (p: Person) => p.name ?? 'Someone'
@@ -115,7 +113,7 @@ export function FeatureCard({ place }: { place: Place }) {
 
 export function CollectionCard({ collection }: { collection: Collection }) {
   const { checkIns } = useApp()
-  const list = collection.placeIds.flatMap((id) => placeById(id) ?? [])
+  const list = collection.placeIds.flatMap(listed)
   const done = list.filter((p) => checkIns.some((c) => c.placeId === p.id)).length
   const cover = list.find((p) => p.photo) ?? list[0]
   return (
@@ -185,7 +183,7 @@ export function ActivityCard({ item, onRemove, atPlace = false }: { item: CheckI
         <div className="flex items-center gap-3">
           <button type="button" aria-label={mine ? 'Your profile' : `${name}'s profile`} onClick={() => go(mine ? 'profile' : `friend-${who.id}`)} className="shrink-0 rounded-full"><Avatar person={who} size={48} ring={false} /></button>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[1.0625rem] leading-snug font-bold">{name}</p>
+            <p className="truncate text-[1.0625rem] leading-snug font-bold">{name}<FounderMark of={who} /></p>
             <p className="flex items-center gap-1 text-small text-muted">{timeAgo(item.at)}{mine && ','}{mine && <><Icon name={item.audience === 'private' ? 'lock' : 'friends'} size={14} />{item.audience === 'private' ? 'only you' : 'approved friends'}</>}</p>
           </div>
           {onRemove && <IconButton icon="close" label={`Remove check-in at ${place.name}`} onClick={onRemove} className="-mr-1.5 text-muted" />}
@@ -206,8 +204,8 @@ export function ActivityCard({ item, onRemove, atPlace = false }: { item: CheckI
           <ul className="flex flex-col gap-2">
             {item.comments.map((c) => (
               <li key={c.id} className="flex items-start gap-2">
-                <span className="mt-1 size-8 shrink-0"><Portrait look={looks[c.by.look] ?? looks[0]} /></span>
-                <p className="min-w-0 flex-1 rounded-control bg-canvas px-3 py-2 break-words"><strong>{c.mine ? 'You' : c.by.name ?? 'Someone'}</strong> <span className="text-small text-muted">{timeAgo(c.at)}</span><br />{c.text}</p>
+                <span className="mt-1"><Avatar person={c.by} size={32} ring={false} /></span>
+                <p className="min-w-0 flex-1 rounded-control bg-canvas px-3 py-2 break-words"><strong>{c.mine ? 'You' : c.by.name ?? 'Someone'}<FounderMark of={c.by} size={15} /></strong> <span className="text-small text-muted">{timeAgo(c.at)}</span><br />{c.text}</p>
                 {(c.mine || mine) && <IconButton icon="close" label="Delete comment" className="text-muted" onClick={() => void act(() => rpc('delete_comment', { comment: c.id }), 'Comment deleted')} />}
                 {!c.mine && <IconButton icon="flag" label="Report comment" className="text-muted" onClick={() => setReport({ kind: 'comment', target: c.id })} />}
               </li>

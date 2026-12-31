@@ -8,12 +8,12 @@ const seed = `
 -- Westlock places -----------------------------------------------------------------------
 insert into public.places (id, name, category, lat, lon, source, status, checked_on) values
 ${places.map((p) => `  (${[p.id, p.name, p.category].map(q)}, ${p.lat}, ${p.lon}, ${[p.source, p.status, p.checked].map(q)})`).join(',\n')}
-on conflict (id) do update set name = excluded.name, category = excluded.category, lat = excluded.lat, lon = excluded.lon, source = excluded.source, status = excluded.status, checked_on = excluded.checked_on;
+on conflict (id) do update set name = excluded.name, category = excluded.category, lat = excluded.lat, lon = excluded.lon, source = excluded.source, status = excluded.status, checked_on = excluded.checked_on where places.edited_at is null;
 
 -- Badge rules ----------------------------------------------------------------------------
 insert into public.badges (id, rule, target) values
 ${badges.map((b) => `  (${q(b.id)}, ${q(JSON.stringify(b.rule))}, ${b.rule.target})`).join(',\n')}
-on conflict (id) do update set rule = excluded.rule, target = excluded.target;
+on conflict (id) do update set rule = excluded.rule, target = excluded.target where badges.edited_at is null;
 
 insert into private.collections (id, place_ids) values
 ${collections.map((c) => `  (${q(c.id)}, ${q(`{${c.placeIds.join(',')}}`)})`).join(',\n')}

@@ -200,6 +200,67 @@ create table if not exists private.location_shares (
 create table if not exists private.collections (id text primary key, place_ids text[] not null);
 create table if not exists private.moderators (user_id uuid primary key references public.profiles (id) on delete cascade);
 
+-- Columns added later. Safe on a database that already has people in it.
+alter table public.profiles add column if not exists avatar text, add column if not exists suspended_at timestamptz;
+alter table public.places add column if not exists kind text, add column if not exists about text, add column if not exists address text, add column if not exists phone text,
+  add column if not exists website text, add column if not exists hours text[], add column if not exists hidden boolean not null default false, add column if not exists edited_at timestamptz;
+alter table public.badges add column if not exists name text, add column if not exists description text, add column if not exists unlock text,
+  add column if not exists paused boolean not null default false, add column if not exists edited_at timestamptz;
+
+create table if not exists public.place_suggestions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  name text not null check (char_length(name) between 2 and 60),
+  category text not null check (category in ('food', 'outdoors', 'shopping', 'recreation', 'culture', 'stay')),
+  address text not null check (char_length(address) between 3 and 80),
+  note text not null default '' check (char_length(note) <= 400),
+  owner boolean not null default false,
+  status text not null default 'open' check (status in ('open', 'approved', 'declined')),
+  created_at timestamptz not null default now()
+);
+create index if not exists suggestions_user on public.place_suggestions (user_id);
+create table if not exists public.place_photos (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  place_id text not null references public.places (id) on delete cascade,
+  path text not null unique,
+  credit text not null check (char_length(credit) between 2 and 40),
+  status text not null default 'pending' check (status in ('pending', 'approved', 'declined')),
+  created_at timestamptz not null default now()
+);
+create index if not exists place_photos_place on public.place_photos (place_id) where status = 'approved';
+create index if not exists place_photos_user on public.place_photos (user_id);
+
+-- The owner of around. One row at most. The email is typed in by hand on the live database and is never in this repository.
+create table if not exists private.founder (
+  one boolean primary key default true check (one),
+  email text not null,
+  user_id uuid unique references public.profiles (id) on delete set null,
+  granted_at timestamptz
+);
+create table if not exists private.audit_log (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  actor uuid,
+  action text not null,
+  target text,
+  detail jsonb not null default '{}'
+);
+create table if not exists private.app_config (key text primary key, value jsonb not null);
+insert into private.app_config values ('announcement', '""'), ('uploads_on', 'true'), ('suggestions_on', 'true') on conflict do nothing;
+create table if not exists private.uploads (
+  path text primary key,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  kind text not null check (kind in ('avatar', 'place', 'check_in')),
+  place_id text,
+  credit text,
+  at timestamptz not null default now(),
+  done boolean not null default false
+);
+create index if not exists uploads_user on private.uploads (user_id, at desc);
+create table if not exists private.app_errors (id bigint generated always as identity primary key, at timestamptz not null default now(), user_id uuid references public.profiles (id) on delete cascade, screen text not null, message text not null);
+create index if not exists app_errors_user on private.app_errors (user_id, at desc);
+
 -- A visit log for cooldowns. Unlike check-ins it is never shown, and it outlives a removed check-in.
 create table if not exists private.visits (
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -209,10 +270,61 @@ create table if not exists private.visits (
 create index if not exists visits_user on private.visits (user_id, at desc);
 
 -- Helpers ------------------------------------------------------------------------
-create or replace function private.me() returns uuid language plpgsql stable security definer set search_path = '' as $$
+create or replace function private.myself() returns uuid language plpgsql stable security definer set search_path = '' as $$
 begin
   if auth.uid() is null then raise exception 'Sign in first' using errcode = '42501'; end if;
   return auth.uid();
+end $$;
+
+/** Whoever is asking, unless their account is paused. Paused people can still download or delete their data. */
+create or replace function private.me() returns uuid language plpgsql stable security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.profiles where id = private.myself() and suspended_at is not null) then raise exception 'This account is paused by the around team.' using errcode = 'P0001'; end if;
+  return auth.uid();
+end $$;
+
+create or replace function private.is_founder(who uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from private.founder f where f.user_id = who and who is not null);
+$$;
+
+/** Founder only. Every admin function starts here, so hiding a button is never the protection. */
+create or replace function private.boss() returns uuid language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_founder(private.me()) then raise exception 'Founder only' using errcode = '42501'; end if;
+  return auth.uid();
+end $$;
+
+create or replace function private.log(what text, target text, detail jsonb default '{}') returns void language sql security definer set search_path = '' as $$
+  insert into private.audit_log (actor, action, target, detail) values (auth.uid(), what, target, detail);
+$$;
+create or replace function private.keep_log() returns trigger language plpgsql set search_path = '' as $$ begin raise exception 'The log can only be added to'; end $$;
+drop trigger if exists keep_log on private.audit_log;
+create trigger keep_log before update or delete on private.audit_log for each row execute function private.keep_log();
+
+/** Links the founder role to the account that has proved it owns the founder's email address. It then stays with that account for good. */
+create or replace function private.link_founder(who uuid) returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  update private.founder f set user_id = who, granted_at = now()
+    from auth.users u where f.user_id is null and u.id = who and u.email_confirmed_at is not null and lower(u.email) = lower(f.email);
+  if not found then return false; end if;
+  insert into public.user_badges (user_id, badge_id) select who, 'founder' where exists (select 1 from public.badges where id = 'founder') on conflict do nothing;
+  perform private.log('founder linked', who::text);
+  return true;
+end $$;
+create or replace function private.on_verified() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.email_confirmed_at is not null then perform private.link_founder(new.id); end if;
+  return new;
+end $$;
+drop trigger if exists around_verified on auth.users;
+create trigger around_verified after insert or update of email, email_confirmed_at on auth.users for each row execute function private.on_verified();
+
+/** Run once, by hand, in the SQL editor. Refuses to replace a founder who is already set. */
+create or replace function private.provision_founder(address text) returns text language plpgsql security definer set search_path = '' as $$
+begin
+  insert into private.founder (email) values (lower(trim(address))) on conflict do nothing;
+  if exists (select 1 from auth.users u where lower(u.email) = lower(trim(address)) and private.link_founder(u.id)) then return 'linked'; end if;
+  return case when exists (select 1 from private.founder where user_id is not null) then 'a founder is already linked' else 'waiting for a verified account' end;
 end $$;
 
 create or replace function private.are_friends(x uuid, y uuid) returns boolean language sql stable security definer set search_path = '' as $$
@@ -246,6 +358,13 @@ alter table public.point_rules enable row level security;
 alter table public.point_transactions enable row level security;
 alter table public.badges enable row level security;
 alter table public.user_badges enable row level security;
+alter table public.place_suggestions enable row level security;
+alter table public.place_photos enable row level security;
+alter table private.founder enable row level security;
+alter table private.audit_log enable row level security;
+alter table private.app_config enable row level security;
+alter table private.uploads enable row level security;
+alter table private.app_errors enable row level security;
 alter table private.visits enable row level security;
 alter table private.location_shares enable row level security;
 alter table private.collections enable row level security;
@@ -283,7 +402,7 @@ create policy "around: own badges" on public.user_badges for select to authentic
 
 -- What the app can ask for --------------------------------------------------------------
 create or replace function private.card(who uuid) returns jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('id', id, 'username', username, 'name', display_name, 'bio', bio, 'look', look) from public.profiles where id = who;
+  select jsonb_build_object('id', id, 'username', username, 'name', display_name, 'bio', bio, 'look', look, 'avatar', avatar, 'founder', private.is_founder(id)) from public.profiles where id = who;
 $$;
 
 /** A check-in with its likes and comments, as one viewer may see it. */
@@ -320,7 +439,7 @@ declare me uuid := private.me();
 begin
   insert into public.profiles (id) values (me) on conflict do nothing;
   return jsonb_build_object(
-    'profile', (select private.card(me) || jsonb_build_object('onboarded', onboarded_at is not null, 'mayor_opt_in', mayor_opt_in, 'muted', to_jsonb(muted), 'moderator', exists (select 1 from private.moderators m where m.user_id = me), 'adult', adult_confirmed_at is not null, 'joined', created_at) from public.profiles where id = me),
+    'profile', (select private.card(me) || jsonb_build_object('onboarded', onboarded_at is not null, 'mayor_opt_in', mayor_opt_in, 'muted', to_jsonb(muted), 'moderator', exists (select 1 from private.moderators m where m.user_id = me) or private.is_founder(me), 'adult', adult_confirmed_at is not null, 'joined', created_at) from public.profiles where id = me),
     'saved', (select coalesce(jsonb_agg(place_id order by created_at desc), '[]') from public.saved_places where user_id = me),
     'friends', (select coalesce(jsonb_agg(private.card(case when a = me then b else a end)), '[]') from public.friendships where me in (a, b)),
     'incoming', (select coalesce(jsonb_agg(private.card(from_id) order by created_at desc), '[]') from public.friend_requests where to_id = me),
@@ -389,6 +508,7 @@ create or replace function private.badge_value(who uuid, rule jsonb) returns int
     when 'comments' then (select count(*) from public.comments m join public.checkins c on c.id = m.checkin_id where m.user_id = who and c.user_id <> who and not m.hidden)
     when 'likes' then (select count(*) from public.likes l join public.checkins c on c.id = l.checkin_id where l.user_id = who and c.user_id <> who)
     when 'corrections' then (select count(*) from public.place_corrections where user_id = who and status = 'approved')
+    when 'founder' then (select count(*) from private.founder where user_id = who)
     when 'mayor' then (select count(distinct place_id) from public.mayorships where user_id = who)
   end, 0)::int;
 $$;
@@ -396,7 +516,7 @@ $$;
 create or replace function private.award(who uuid) returns jsonb language sql security definer set search_path = '' as $$
   with fresh as (
     insert into public.user_badges (user_id, badge_id)
-    select who, b.id from public.badges b where not exists (select 1 from public.user_badges u where u.user_id = who and u.badge_id = b.id) and private.badge_value(who, b.rule) >= b.target
+    select who, b.id from public.badges b where not b.paused and not exists (select 1 from public.user_badges u where u.user_id = who and u.badge_id = b.id) and private.badge_value(who, b.rule) >= b.target
     on conflict do nothing returning badge_id
   ) select coalesce(jsonb_agg(badge_id), '[]') from fresh;
 $$;
@@ -441,8 +561,8 @@ begin
   if not exists (select 1 from public.profiles where id = me and username is not null) then raise exception 'Finish your profile first.' using errcode = 'P0001'; end if;
   if audience is null or audience not in ('friends', 'private') then raise exception 'Choose who can see this.' using errcode = 'P0001'; end if;
   if char_length(trim(caption)) > 140 then raise exception 'Keep it to 140 characters.' using errcode = 'P0001'; end if;
-  if photo is not null and photo !~ ('^' || me || '/[0-9a-f-]{36}\.jpg$') then raise exception 'That photo could not be used.' using errcode = 'P0001'; end if;
-  if not exists (select 1 from public.places p where p.id = place and p.check_ins_allowed) then raise exception 'You can''t check in here.' using errcode = 'P0001'; end if;
+  if photo is not null and not exists (select 1 from private.uploads u where u.path = check_in.photo and u.user_id = me and u.kind = 'check_in' and u.done) then raise exception 'That photo could not be used.' using errcode = 'P0001'; end if;
+  if not exists (select 1 from public.places p where p.id = place and p.check_ins_allowed and not p.hidden) then raise exception 'You can''t check in here.' using errcode = 'P0001'; end if;
   if exists (select 1 from private.visits v where v.user_id = me and v.place_id = place and v.at > now() - interval '1 hour') then raise exception 'You already checked in here within the last hour.' using errcode = 'P0001'; end if;
   if (select count(*) from private.visits v where v.user_id = me and v.at > now() - interval '24 hours') >= 20 then raise exception 'That''s a lot of check-ins for one day. Try again tomorrow.' using errcode = 'P0001'; end if;
 
@@ -639,7 +759,7 @@ end $$;
 
 create or replace function private.moderator() returns uuid language plpgsql stable security definer set search_path = '' as $$
 begin
-  if not exists (select 1 from private.moderators where user_id = private.me()) then raise exception 'Moderators only' using errcode = '42501'; end if;
+  if not exists (select 1 from private.moderators where user_id = private.me()) and not private.is_founder(auth.uid()) then raise exception 'Moderators only' using errcode = '42501'; end if;
   return auth.uid();
 end $$;
 
@@ -648,7 +768,9 @@ begin
   perform private.moderator();
   return jsonb_build_object(
     'reports', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'kind', r.kind, 'reason', r.reason, 'at', r.created_at, 'about', private.card(r.reported), 'text', case r.kind when 'review' then (select body from public.reviews where id = r.target) when 'tip' then (select body from public.tips where id = r.target) when 'comment' then (select body from public.comments where id = r.target) when 'check_in' then (select caption from public.checkins where id = r.target) end) order by r.created_at), '[]') from public.reports r where r.status = 'open'),
-    'corrections', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'place', c.place_id, 'text', c.body, 'at', c.created_at) order by c.created_at), '[]') from public.place_corrections c where c.status = 'open'));
+    'corrections', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'place', c.place_id, 'text', c.body, 'at', c.created_at) order by c.created_at), '[]') from public.place_corrections c where c.status = 'open'),
+    'suggestions', (select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'category', g.category, 'address', g.address, 'note', g.note, 'owner', g.owner, 'at', g.created_at) order by g.created_at), '[]') from public.place_suggestions g where g.status = 'open'),
+    'photos', (select coalesce(jsonb_agg(jsonb_build_object('id', h.id, 'place', h.place_id, 'path', h.path, 'credit', h.credit, 'status', h.status, 'at', h.created_at) order by h.status desc, h.created_at desc), '[]') from public.place_photos h where h.status in ('pending', 'approved')));
 end $$;
 
 create or replace function public.mod_resolve(kind text, item uuid, accept boolean) returns void language plpgsql security definer set search_path = '' as $$
@@ -658,16 +780,206 @@ begin
   if kind = 'report' then
     update public.reports set status = 'closed' where id = item and status = 'open' returning * into r;
     if r.id is null then return; end if;
+    perform private.log(case when accept then 'hid reported ' || r.kind else 'closed report on ' || r.kind end, coalesce(r.target, r.reported)::text, jsonb_build_object('reason', r.reason));
     if accept then perform private.hide(r.kind, r.target); update public.reports set status = 'closed' where target = r.target; end if;
   elsif kind = 'correction' then
     update public.place_corrections set status = case when accept then 'approved' else 'declined' end where id = item and status = 'open' returning * into c;
+    if c.id is not null then perform private.log(case when accept then 'approved correction' else 'declined correction' end, c.place_id, jsonb_build_object('text', c.body)); end if;
     if c.id is not null and accept and c.user_id is not null then
       perform private.pay(c.user_id, 'correction', c.place_id);
       perform private.notify(c.user_id, 'correction', null, c.place_id);
       perform private.award(c.user_id);
     end if;
+  elsif kind = 'suggestion' and not accept then
+    update public.place_suggestions set status = 'declined' where id = item and status = 'open' returning name into r;
+    if found then perform private.log('declined suggestion', r.name); end if;
+  elsif kind = 'photo' then
+    update public.place_photos set status = case when accept then 'approved' else 'declined' end where id = item returning * into c;
+    if found then perform private.log(case when accept then 'approved photo' else 'removed photo' end, c.place_id, jsonb_build_object('photo', c.id)); end if;
   end if;
 end $$;
+
+-- Suggesting places, and pictures ------------------------------------------------
+create or replace function private.switched_on(what text) returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((select value = 'true' from private.app_config where key = what), true);
+$$;
+
+create or replace function public.suggest_place(name text, category text, address text, note text default '', owner boolean default false) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := private.me();
+begin
+  if not private.switched_on('suggestions_on') then raise exception 'Suggestions are closed for now.' using errcode = 'P0001'; end if;
+  if (select count(*) from public.place_suggestions g where g.user_id = me and g.created_at > now() - interval '24 hours') >= 5 then raise exception 'That''s five today. Try again tomorrow.' using errcode = 'P0001'; end if;
+  if char_length(trim(name)) not between 2 and 60 or char_length(trim(address)) not between 3 and 80 or char_length(note) > 400 then raise exception 'Add a name and a street address in Westlock.' using errcode = 'P0001'; end if;
+  insert into public.place_suggestions (user_id, name, category, address, note, owner) values (me, trim(suggest_place.name), suggest_place.category, trim(suggest_place.address), trim(suggest_place.note), suggest_place.owner);
+exception when check_violation then raise exception 'Choose what kind of place it is.' using errcode = 'P0001';
+end $$;
+
+/** Step 1 of an upload, asked as the person: may they, and under which random name? */
+create or replace function public.upload_slot(kind text, place text default null, credit text default null) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me uuid := private.me(); path text; cap int;
+begin
+  if not private.switched_on('uploads_on') then raise exception 'Pictures are switched off for now.' using errcode = 'P0001'; end if;
+  cap := case kind when 'avatar' then 10 when 'place' then 10 when 'check_in' then 20 end;
+  if cap is null then raise exception 'Unknown kind of picture' using errcode = '42501'; end if;
+  if (select count(*) from private.uploads u where u.user_id = me and u.kind = upload_slot.kind and u.at > now() - interval '24 hours') >= cap then raise exception 'You''ve added a lot of pictures today. Try again tomorrow.' using errcode = 'P0001'; end if;
+  if kind = 'place' then
+    if not exists (select 1 from public.places p where p.id = place and not p.hidden) then raise exception 'That place isn''t here any more.' using errcode = 'P0001'; end if;
+    if char_length(trim(coalesce(credit, ''))) not between 2 and 40 then raise exception 'Add who took the photo.' using errcode = 'P0001'; end if;
+  end if;
+  path := case when kind = 'check_in' then me || '/' else '' end || gen_random_uuid() || '.jpg';
+  insert into private.uploads (path, user_id, kind, place_id, credit) values (path, me, upload_slot.kind, case when kind = 'place' then place end, case when kind = 'place' then trim(credit) end);
+  return jsonb_build_object('path', path, 'bucket', case kind when 'avatar' then 'avatars' when 'place' then 'place-photos' else 'photos' end);
+end $$;
+
+/** Step 2, asked only by the upload function, once it has checked, redrawn and stored the picture. Returns the avatar it replaced. */
+create or replace function public.finish_upload(file text) returns text language plpgsql security definer set search_path = '' as $$
+declare u record; old text;
+begin
+  update private.uploads set done = true where path = file and not done and at > now() - interval '10 minutes' returning * into u;
+  if u.path is null then raise exception 'No such upload' using errcode = '42501'; end if;
+  if u.kind = 'avatar' then
+    select avatar into old from public.profiles where id = u.user_id for update;
+    update public.profiles set avatar = file where id = u.user_id;
+  elsif u.kind = 'place' then insert into public.place_photos (user_id, place_id, path, credit) values (u.user_id, u.place_id, file, u.credit); end if;
+  return old;
+end $$;
+
+/** Forgets a person's pictures and says which files to delete. Also only for the upload function. */
+create or replace function public.forget_files(who uuid, everything boolean) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare out jsonb;
+begin
+  select coalesce(jsonb_agg(jsonb_build_object('bucket', x.bucket, 'path', x.path)), '[]') into out from (
+    select 'avatars' as bucket, avatar as path from public.profiles where id = who and avatar is not null
+    union all select 'photos', u.path from private.uploads u where everything and u.user_id = who and u.kind = 'check_in' and u.done
+    union all select 'place-photos', h.path from public.place_photos h where everything and h.user_id = who) x;
+  update public.profiles set avatar = null where id = who;
+  if everything then delete from public.place_photos where user_id = who; update public.checkins set photo = null where user_id = who; end if;
+  return out;
+end $$;
+
+/** What the founder has changed since the app was built, plus approved photos. Public. */
+create or replace function public.content() returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'places', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'category', p.category, 'kind', p.kind, 'about', p.about, 'address', p.address, 'phone', p.phone, 'website', p.website, 'hours', p.hours, 'lat', p.lat, 'lon', p.lon, 'hidden', p.hidden, 'checked', p.checked_on)), '[]') from public.places p where p.edited_at is not null),
+    'photos', (select coalesce(jsonb_object_agg(h.place_id, h.list), '{}') from (select place_id, jsonb_agg(jsonb_build_object('path', path, 'credit', credit) order by created_at desc) as list from public.place_photos where status = 'approved' group by place_id) h),
+    'badges', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'description', description, 'unlock', unlock, 'target', target, 'paused', paused)), '[]') from public.badges where edited_at is not null),
+    'announcement', (select value from private.app_config where key = 'announcement'));
+$$;
+
+create or replace function public.report_error(screen text, message text) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := private.myself();
+begin
+  delete from private.app_errors where at < now() - interval '30 days';
+  if (select count(*) from private.app_errors e where e.user_id = me and e.at > now() - interval '24 hours') < 20 then
+    insert into private.app_errors (user_id, screen, message) values (me, left(report_error.screen, 40), left(report_error.message, 300));
+  end if;
+end $$;
+
+-- Founder administration ------------------------------------------------
+create or replace function public.admin_home() returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.boss();
+  if not exists (select 1 from private.audit_log l where l.actor = auth.uid() and l.action = 'opened the console' and l.at > now() - interval '1 hour') then perform private.log('opened the console', null); end if;
+  return jsonb_build_object(
+    'stats', jsonb_build_object(
+      'people', (select count(*) from public.profiles where username is not null), 'new_people', (select count(*) from public.profiles where created_at > now() - interval '7 days'),
+      'active', (select count(distinct user_id) from private.visits where at > now() - interval '7 days'), 'paused', (select count(*) from public.profiles where suspended_at is not null),
+      'check_ins', (select count(*) from public.checkins), 'reviews', (select count(*) from public.reviews), 'tips', (select count(*) from public.tips), 'places', (select count(*) from public.places where not hidden), 'badges', (select count(*) from public.user_badges)),
+    'health', jsonb_build_object('database_mb', round(pg_database_size(current_database()) / 1048576.0, 1), 'files', (select count(*) from storage.objects), 'uploads', (select count(*) from private.uploads where at > now() - interval '24 hours'), 'failed_uploads', (select count(*) from private.uploads where not done and at between now() - interval '24 hours' and now() - interval '10 minutes'),
+      'errors', (select coalesce(jsonb_agg(jsonb_build_object('screen', screen, 'message', message, 'at', at, 'times', times)), '[]') from (select screen, message, max(at) as at, count(*) as times from private.app_errors where at > now() - interval '7 days' group by 1, 2 order by 3 desc limit 20) e)),
+    'log', (select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'at', l.at, 'by', (select username from public.profiles where id = l.actor), 'action', l.action, 'target', l.target, 'detail', l.detail) order by l.id desc), '[]') from (select * from private.audit_log order by id desc limit 100) l),
+    'config', (select jsonb_object_agg(key, value) from private.app_config),
+    'points', (select jsonb_object_agg(action, points) from public.point_rules));
+end $$;
+
+/** Accounts, without emails, check-ins or locations. */
+create or replace function public.admin_people(search text default '') returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform private.boss();
+  return (select coalesce(jsonb_agg(private.card(p.id) || jsonb_build_object('joined', p.created_at, 'paused', p.suspended_at, 'moderator', exists (select 1 from private.moderators m where m.user_id = p.id),
+      'today', (select count(*) from private.visits v where v.user_id = p.id and v.at > now() - interval '24 hours'), 'reports', (select count(*) from public.reports r where r.reported = p.id)) order by p.created_at desc), '[]')
+    from (select * from public.profiles where username is not null and (search = '' or username like lower(replace(replace(search, '%', ''), '_', '\_')) || '%') order by created_at desc limit 100) p);
+end $$;
+
+create or replace function public.admin_set_person(who uuid, change text, reason text default '') returns text language plpgsql security definer set search_path = '' as $$
+declare old text; u text;
+begin
+  perform private.boss();
+  if private.is_founder(who) then raise exception 'The founder account can''t be changed here.' using errcode = 'P0001'; end if;
+  select username, avatar into u, old from public.profiles where id = who;
+  if u is null then raise exception 'That account is gone.' using errcode = 'P0001'; end if;
+  if change = 'pause' then
+    if char_length(trim(reason)) < 3 then raise exception 'Write down why.' using errcode = 'P0001'; end if;
+    update public.profiles set suspended_at = coalesce(suspended_at, now()) where id = who;
+    delete from private.location_shares where user_id = who;
+    delete from private.moderators where user_id = who;
+  elsif change = 'restore' then update public.profiles set suspended_at = null where id = who;
+  elsif change = 'remove picture' then update public.profiles set avatar = null where id = who;
+  elsif change = 'add moderator' then insert into private.moderators values (who) on conflict do nothing;
+  elsif change = 'remove moderator' then delete from private.moderators where user_id = who;
+  else raise exception 'Unknown change' using errcode = '42501'; end if;
+  perform private.log(change, u, jsonb_build_object('reason', left(reason, 300)));
+  return case when change = 'remove picture' then old end;
+end $$;
+
+create or replace function public.admin_save_place(place text, data jsonb, suggestion uuid default null) returns text language plpgsql security definer set search_path = '' as $$
+declare slug text := place; before jsonb; n text := trim(data ->> 'name');
+begin
+  perform private.boss();
+  if char_length(coalesce(n, '')) not between 2 and 60 then raise exception 'The name needs 2 to 60 characters.' using errcode = 'P0001'; end if;
+  if char_length(coalesce(data ->> 'kind', '')) not between 2 and 40 or char_length(coalesce(data ->> 'address', '')) not between 3 and 80 or char_length(coalesce(data ->> 'about', '')) > 240 then raise exception 'Check the kind, address and description.' using errcode = 'P0001'; end if;
+  if coalesce(data ->> 'website', '') <> '' and data ->> 'website' !~ '^https?://[^[:space:]"<>]{4,190}$' then raise exception 'A website starts with https://' using errcode = 'P0001'; end if;
+  if coalesce(data ->> 'phone', '') <> '' and data ->> 'phone' !~ '^[0-9 ()+-]{7,20}$' then raise exception 'That phone number doesn''t look right.' using errcode = 'P0001'; end if;
+  if jsonb_array_length(coalesce(data -> 'hours', '[]')) > 8 then raise exception 'Up to 8 lines of hours.' using errcode = 'P0001'; end if;
+  if slug is null then
+    slug := left(trim(both '-' from regexp_replace(lower(n), '[^a-z0-9]+', '-', 'g')), 30);
+    if slug = '' or exists (select 1 from public.places where id = slug) then slug := left(slug, 24) || '-' || substr(gen_random_uuid()::text, 1, 4); end if;
+  end if;
+  select to_jsonb(p) into before from public.places p where id = slug;
+  insert into public.places (id, name, category, lat, lon, source, status, checked_on, kind, about, address, phone, website, hours, check_ins_allowed, edited_at)
+    values (slug, n, data ->> 'category', (data ->> 'lat')::float8, (data ->> 'lon')::float8, 'around', 'local', current_date, trim(data ->> 'kind'), trim(coalesce(data ->> 'about', '')), trim(data ->> 'address'), nullif(trim(data ->> 'phone'), ''), nullif(trim(data ->> 'website'), ''),
+      array(select left(trim(h), 60) from jsonb_array_elements_text(coalesce(data -> 'hours', '[]')) h where trim(h) <> ''), coalesce((data ->> 'check_ins')::boolean, true), now())
+    on conflict (id) do update set name = excluded.name, category = excluded.category, lat = excluded.lat, lon = excluded.lon, checked_on = excluded.checked_on, kind = excluded.kind, about = excluded.about, address = excluded.address,
+      phone = excluded.phone, website = excluded.website, hours = excluded.hours, check_ins_allowed = excluded.check_ins_allowed, edited_at = now();
+  if suggestion is not null then update public.place_suggestions set status = 'approved' where id = suggestion; end if;
+  perform private.log(case when before is null then 'added place' else 'edited place' end, slug, jsonb_build_object('before', before, 'after', data));
+  return slug;
+exception when check_violation or not_null_violation then raise exception 'Check the category, and that the pin is in Westlock.' using errcode = 'P0001';
+end $$;
+
+/** Closed or duplicate places are hidden, not erased, so people keep their stamps and it can be undone. */
+create or replace function public.admin_hide_place(place text, hide_it boolean, reason text default '') returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.boss();
+  if hide_it and char_length(trim(reason)) < 3 then raise exception 'Write down why.' using errcode = 'P0001'; end if;
+  update public.places set hidden = hide_it, edited_at = now() where id = place;
+  if found then perform private.log(case when hide_it then 'removed place' else 'restored place' end, place, jsonb_build_object('reason', left(reason, 300))); end if;
+end $$;
+
+create or replace function public.admin_save_badge(badge text, new_name text, new_description text, new_unlock text, new_target int, pause boolean) returns void language plpgsql security definer set search_path = '' as $$
+declare before jsonb;
+begin
+  perform private.boss();
+  if badge = 'founder' then raise exception 'The Founder badge can''t be changed.' using errcode = 'P0001'; end if;
+  if char_length(trim(new_name)) not between 2 and 32 or char_length(trim(new_description)) not between 2 and 100 or char_length(trim(new_unlock)) not between 4 and 100 or new_target not between 1 and 1000 then raise exception 'Check the words and the number.' using errcode = 'P0001'; end if;
+  select to_jsonb(b) into before from public.badges b where id = badge;
+  if before is null then return; end if;
+  update public.badges set name = trim(new_name), description = trim(new_description), unlock = trim(new_unlock), target = new_target, paused = pause, edited_at = now() where id = badge;
+  perform private.log('edited badge', badge, jsonb_build_object('before', before, 'target', new_target, 'paused', pause));
+end $$;
+
+create or replace function public.admin_save_config(announcement text, uploads boolean, suggestions boolean, points jsonb) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.boss();
+  if char_length(announcement) > 160 then raise exception 'Keep the announcement to 160 characters.' using errcode = 'P0001'; end if;
+  if exists (select 1 from jsonb_each_text(points) x where x.value !~ '^[0-9]{1,3}$' or x.value::int > 100) then raise exception 'Points go from 0 to 100.' using errcode = 'P0001'; end if;
+  update private.app_config set value = to_jsonb(trim(admin_save_config.announcement)) where key = 'announcement';
+  update private.app_config set value = to_jsonb(uploads) where key = 'uploads_on';
+  update private.app_config set value = to_jsonb(suggestions) where key = 'suggestions_on';
+  update public.point_rules r set points = x.value::int from jsonb_each_text(admin_save_config.points) x where r.action = x.key;
+  perform private.log('changed settings', null, jsonb_build_object('announcement', announcement, 'uploads', uploads, 'suggestions', suggestions, 'points', points));
+end $$;
+
 
 create or replace function public.badge_progress() returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_object_agg(id, least(target, private.badge_value(private.me(), rule))) from public.badges;
@@ -726,31 +1038,35 @@ end $$;
 
 create or replace function public.export_my_data() returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('exported_at', now(),
-    'email', (select email from auth.users where id = private.me()),
-    'profile', (select to_jsonb(p) from public.profiles p where id = private.me()),
-    'check_ins', (select coalesce(jsonb_agg(to_jsonb(c)), '[]') from public.checkins c where user_id = private.me()),
-    'visits', (select coalesce(jsonb_agg(to_jsonb(v)), '[]') from private.visits v where user_id = private.me()),
-    'saved_places', (select coalesce(jsonb_agg(place_id), '[]') from public.saved_places where user_id = private.me()),
-    'points', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.point_transactions t where user_id = private.me()),
-    'badges', (select coalesce(jsonb_agg(to_jsonb(b)), '[]') from public.user_badges b where user_id = private.me()),
-    'reviews', (select coalesce(jsonb_agg(to_jsonb(r)), '[]') from public.reviews r where user_id = private.me()),
-    'tips', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.tips t where user_id = private.me()),
-    'comments', (select coalesce(jsonb_agg(to_jsonb(m)), '[]') from public.comments m where user_id = private.me()),
-    'likes', (select coalesce(jsonb_agg(checkin_id), '[]') from public.likes where user_id = private.me()),
-    'mayorships', (select coalesce(jsonb_agg(to_jsonb(m)), '[]') from public.mayorships m where user_id = private.me()),
-    'shared_location', (select to_jsonb(l) from private.location_shares l where user_id = private.me()),
-    'reports_you_sent', (select coalesce(jsonb_agg(to_jsonb(r) - 'reported'), '[]') from public.reports r where reporter = private.me()));
+    'email', (select email from auth.users where id = private.myself()),
+    'profile', (select to_jsonb(p) from public.profiles p where id = private.myself()),
+    'check_ins', (select coalesce(jsonb_agg(to_jsonb(c)), '[]') from public.checkins c where user_id = private.myself()),
+    'visits', (select coalesce(jsonb_agg(to_jsonb(v)), '[]') from private.visits v where user_id = private.myself()),
+    'saved_places', (select coalesce(jsonb_agg(place_id), '[]') from public.saved_places where user_id = private.myself()),
+    'points', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.point_transactions t where user_id = private.myself()),
+    'badges', (select coalesce(jsonb_agg(to_jsonb(b)), '[]') from public.user_badges b where user_id = private.myself()),
+    'reviews', (select coalesce(jsonb_agg(to_jsonb(r)), '[]') from public.reviews r where user_id = private.myself()),
+    'suggested_places', (select coalesce(jsonb_agg(to_jsonb(g)), '[]') from public.place_suggestions g where user_id = private.myself()),
+    'place_photos', (select coalesce(jsonb_agg(to_jsonb(h)), '[]') from public.place_photos h where user_id = private.myself()),
+    'tips', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.tips t where user_id = private.myself()),
+    'comments', (select coalesce(jsonb_agg(to_jsonb(m)), '[]') from public.comments m where user_id = private.myself()),
+    'likes', (select coalesce(jsonb_agg(checkin_id), '[]') from public.likes where user_id = private.myself()),
+    'mayorships', (select coalesce(jsonb_agg(to_jsonb(m)), '[]') from public.mayorships m where user_id = private.myself()),
+    'shared_location', (select to_jsonb(l) from private.location_shares l where user_id = private.myself()),
+    'reports_you_sent', (select coalesce(jsonb_agg(to_jsonb(r) - 'reported'), '[]') from public.reports r where reporter = private.myself()));
 $$;
 
 /** Removes the login and, through it, every row that belongs to this person. */
-create or replace function public.delete_my_account() returns void language sql security definer set search_path = '' as $$
-  delete from auth.users where id = private.me();
-$$;
+create or replace function public.delete_my_account() returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if private.is_founder(private.myself()) then raise exception 'The founder account can''t be deleted from inside the app.' using errcode = 'P0001'; end if;
+  delete from auth.users where id = private.myself();
+end $$;
 
 -- Only signed-in people may call these, and nobody may call the helpers directly.
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig, n.nspname, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'private' or (n.nspname = 'public' and p.proname in ('my_state','save_profile','finish_onboarding','set_saved','check_in','delete_check_in','badge_progress','send_friend_request','answer_friend_request','remove_friend','set_blocked','report_person','export_my_data','delete_my_account','make_all_private','save_review','delete_review','add_tip','delete_tip','set_helpful','place_page','ratings','set_liked','add_comment','delete_comment','mark_read','save_settings','share_location','stop_sharing','suggest_correction','report_content','mod_queue','mod_resolve')) loop
+    where n.nspname = 'private' or (n.nspname = 'public' and p.proname in ('my_state','save_profile','finish_onboarding','set_saved','check_in','delete_check_in','badge_progress','send_friend_request','answer_friend_request','remove_friend','set_blocked','report_person','export_my_data','delete_my_account','make_all_private','save_review','delete_review','add_tip','delete_tip','set_helpful','place_page','ratings','set_liked','add_comment','delete_comment','mark_read','save_settings','share_location','stop_sharing','suggest_correction','report_content','mod_queue','mod_resolve','suggest_place','upload_slot','finish_upload','forget_files','content','report_error','admin_home','admin_people','admin_set_person','admin_save_place','admin_hide_place','admin_save_badge','admin_save_config')) loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.nspname = 'public' then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;
@@ -759,17 +1075,17 @@ end $$;
 grant usage on schema private to authenticated;
 grant execute on function private.are_friends(uuid, uuid) to authenticated;
 -- Visitors may read a place's public page and ratings.
-grant execute on function public.place_page(text), public.ratings() to anon;
+grant execute on function public.place_page(text), public.ratings(), public.content() to anon;
+-- Only the upload function, which holds the service key on the server, may call these.
+revoke all on function public.finish_upload(text), public.forget_files(uuid, boolean) from public, anon, authenticated;
+grant execute on function public.finish_upload(text), public.forget_files(uuid, boolean) to service_role;
 
 -- Photos: a private bucket. You add to your own folder; friends see photos on check-ins you share.
 create or replace function private.may_see_photo(file text) returns boolean language sql stable security definer set search_path = '' as $$
   select split_part(file, '/', 1) = auth.uid()::text or exists (select 1 from public.checkins c where c.photo = file and private.may_see(auth.uid(), c.id));
 $$;
-create or replace function private.photo_room() returns boolean language sql volatile security definer set search_path = '' as $$
-  select count(*) < 300 and count(*) filter (where created_at > now() - interval '24 hours') < 20 from storage.objects where bucket_id = 'photos' and split_part(name, '/', 1) = auth.uid()::text;
-$$;
-revoke all on function private.photo_room() from public, anon;
-grant execute on function private.photo_room() to authenticated;
+drop policy if exists "around: add own photos" on storage.objects;
+drop function if exists private.photo_room();
 revoke all on function private.may_see_photo(text) from public, anon;
 grant execute on function private.may_see_photo(text) to authenticated;
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('photos', 'photos', false, 1048576, '{image/jpeg}')
@@ -778,8 +1094,28 @@ drop policy if exists "around: see allowed photos" on storage.objects;
 drop policy if exists "around: add own photos" on storage.objects;
 drop policy if exists "around: remove own photos" on storage.objects;
 create policy "around: see allowed photos" on storage.objects for select to authenticated using (bucket_id = 'photos' and private.may_see_photo(name));
-create policy "around: add own photos" on storage.objects for insert to authenticated with check (bucket_id = 'photos' and name ~ ('^' || (select auth.uid()) || '/[0-9a-f-]{36}\.jpg$') and private.photo_room());
 create policy "around: remove own photos" on storage.objects for delete to authenticated using (bucket_id = 'photos' and split_part(name, '/', 1) = (select auth.uid())::text);
+
+-- Nobody uploads straight to storage: supabase/functions/upload checks and redraws every picture first.
+-- avatars: public addresses with random names, but no listing. place-photos: private until approved.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('avatars', 'avatars', true, 1048576, '{image/jpeg}'), ('place-photos', 'place-photos', false, 1048576, '{image/jpeg}')
+  on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+create or replace function private.is_staff() returns boolean language sql stable security definer set search_path = '' as $$
+  select private.is_founder(auth.uid()) or exists (select 1 from private.moderators where user_id = auth.uid());
+$$;
+create or replace function private.may_see_place_photo(file text) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.place_photos h where h.path = file and (h.status = 'approved' or h.user_id = auth.uid())) or private.is_staff();
+$$;
+revoke all on function private.may_see_place_photo(text), private.is_staff() from public, anon, authenticated;
+grant usage on schema private to anon;
+grant execute on function private.may_see_place_photo(text) to anon, authenticated;
+grant execute on function private.is_staff() to authenticated;
+drop policy if exists "around: see place photos" on storage.objects;
+drop policy if exists "around: staff see avatars" on storage.objects;
+drop policy if exists "around: staff remove pictures" on storage.objects;
+create policy "around: see place photos" on storage.objects for select to anon, authenticated using (bucket_id = 'place-photos' and private.may_see_place_photo(name));
+create policy "around: staff see avatars" on storage.objects for select to authenticated using (bucket_id = 'avatars' and private.is_staff());
+create policy "around: staff remove pictures" on storage.objects for delete to authenticated using (bucket_id in ('avatars', 'place-photos') and private.is_staff());
 
 -- Westlock places -----------------------------------------------------------------------
 insert into public.places (id, name, category, lat, lon, source, status, checked_on) values
@@ -820,7 +1156,7 @@ insert into public.places (id, name, category, lat, lon, source, status, checked
   ('library','Westlock Municipal Library','culture', 54.152328, -113.858341, 'https://www.westlock.ca/visit-explore/arts-culture/','official','2026-12-31'),
   ('westlock-inn','Westlock Inn & Conference Centre','stay', 54.151996, -113.850196, 'https://www.travelalberta.com/listings/westlock-inn-conference-center-4976','official','2026-12-31'),
   ('all-stay','All Stay Suites','stay', 54.152789, -113.847219, 'https://www.openstreetmap.org/way/1304360310','mapped','2026-12-31')
-on conflict (id) do update set name = excluded.name, category = excluded.category, lat = excluded.lat, lon = excluded.lon, source = excluded.source, status = excluded.status, checked_on = excluded.checked_on;
+on conflict (id) do update set name = excluded.name, category = excluded.category, lat = excluded.lat, lon = excluded.lon, source = excluded.source, status = excluded.status, checked_on = excluded.checked_on where places.edited_at is null;
 
 -- Badge rules ----------------------------------------------------------------------------
 insert into public.badges (id, rule, target) values
@@ -941,8 +1277,9 @@ insert into public.badges (id, rule, target) values
   ('tophat', '{"kind":"mayor","target":1}', 1),
   ('sash', '{"kind":"mayor","target":3}', 3),
   ('sweets', '{"kind":"categories","target":3}', 3),
-  ('rainbow', '{"kind":"categories","target":6}', 6)
-on conflict (id) do update set rule = excluded.rule, target = excluded.target;
+  ('rainbow', '{"kind":"categories","target":6}', 6),
+  ('founder', '{"kind":"founder","target":1}', 1)
+on conflict (id) do update set rule = excluded.rule, target = excluded.target where badges.edited_at is null;
 
 insert into private.collections (id, place_ids) values
   ('main-street', '{kerris,bloom,am-clothing,library,whissell}'),

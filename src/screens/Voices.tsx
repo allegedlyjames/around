@@ -4,9 +4,7 @@ import { accountsReady, rpc, visit } from '../api'
 import { BlankRow, Heading, ReportSheet } from '../components/cards'
 import type { Reportable } from '../components/cards'
 import { Icon } from '../components/Icons'
-import { Portrait } from '../components/Portrait'
-import { Button, Card, IconButton, Sheet } from '../components/ui'
-import { looks } from '../data/looks'
+import { Avatar, Button, Card, FounderMark, IconButton, Sheet } from '../components/ui'
 import type { Author, Place } from '../data/types'
 import { go } from '../router'
 import { dayAgo, useApp } from '../state'
@@ -20,7 +18,7 @@ interface Page {
   my_days: number
 }
 
-const face = (by: Author, size: number) => <span className="shrink-0 overflow-hidden rounded-full" style={{ width: size, height: size }}><Portrait look={looks[by.look] ?? looks[0]} /></span>
+const face = (by: Author, size: number) => <Avatar person={by} size={size} ring={false} />
 const Row5 = ({ n }: { n: number }) => <span role="img" aria-label={`${n} out of 5 stars`} className="flex text-star">{[1, 2, 3, 4, 5].map((i) => <Icon key={i} name="star" size={16} filled={i <= n} />)}</span>
 
 /** Everything people have said about a place: mayor, tips, reviews and corrections. */
@@ -67,7 +65,7 @@ export function Voices({ place, onCheckIn }: { place: Place; onCheckIn: () => vo
     <li key={s.id} className="p-4">
       <div className="flex items-center gap-3">
         {face(s.by, 40)}
-        <div className="min-w-0 flex-1"><p className="font-bold">{s.mine ? 'You' : s.by.name ?? 'Someone'}</p><p className="text-small text-muted">{dayAgo(s.at)}</p></div>
+        <div className="min-w-0 flex-1"><p className="font-bold">{s.mine ? 'You' : s.by.name ?? 'Someone'}<FounderMark of={s.by} /></p><p className="text-small text-muted">{dayAgo(s.at)}</p></div>
         {s.mine ? <IconButton icon="close" label={`Delete your ${kind}`} className="text-muted" onClick={() => void run(remove, kind === 'review' ? 'Review deleted' : 'Tip deleted')} /> : me && <IconButton icon="flag" label={`Report this ${kind}`} className="text-muted" onClick={() => setReport({ kind, target: s.id })} />}
       </div>
       <p className="mt-2 break-words">{s.text}</p>

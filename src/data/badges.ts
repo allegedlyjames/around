@@ -124,7 +124,17 @@ export const badges: BadgeDefinition[] = [
   { id: 'sash', name: 'Three sashes', description: 'You\'ll need a bigger wardrobe.', unlock: 'Become mayor of 3 different places', category: 'Rare finds', rarity: 'legendary', shape: 'shield', scene: 'sash', rule: { kind: 'mayor', target: 3 } },
   { id: 'sweets', name: 'Mixed bag', description: 'One of each, please.', unlock: 'Check in at 3 different kinds of place', category: 'Exploration', rarity: 'common', shape: 'arch', scene: 'sweets', rule: { kind: 'categories', target: 3 } },
   { id: 'rainbow', name: 'The full spectrum', description: 'Food, parks, rinks, shops, culture and a bed.', unlock: 'Check in at all 6 kinds of place', category: 'Exploration', rarity: 'epic', shape: 'arch', scene: 'rainbow', rule: { kind: 'categories', target: 6 } },
+  { id: 'founder', name: 'Founder', description: 'Started around. There is only one of these.', unlock: "Can't be earned", category: 'Rare finds', rarity: 'legendary', hidden: true, shape: 'round', scene: 'founder', rule: { kind: 'founder', target: 1 } },
 ]
+
+type Change = Pick<BadgeDefinition, 'id' | 'name' | 'description' | 'unlock'> & { target: number; paused: boolean }
+/** Applies the founder's live edits. A paused badge disappears unless someone already has it. */
+export function updateBadges(changes: Change[]) {
+  for (const c of changes) {
+    const b = badges.find((x) => x.id === c.id)
+    if (b) Object.assign(b, { name: c.name, description: c.description, unlock: c.unlock, paused: c.paused, rule: { ...b.rule, target: c.target } })
+  }
+}
 
 export const badgeCategories = ['Firsts', 'Exploration', 'Coming back', 'Seasons', 'Food and drink', 'Shops', 'Outdoors', 'Recreation', 'Culture', 'Community', 'Rare finds'] as const
 export const rarityLabel: Record<Rarity, string> = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' }

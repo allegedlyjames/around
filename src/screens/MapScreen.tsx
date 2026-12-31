@@ -7,7 +7,7 @@ import { Cover } from '../components/Photo'
 import { listNames, nameOf, PlaceRow, SaveButton } from '../components/cards'
 import { TownMap } from '../components/TownMap'
 import { Avatar, AvatarStack, Button, EmptyState, IconButton } from '../components/ui'
-import { categories, placeById, places, toMap } from '../data/places'
+import { categories, listed, placeById, places, toMap } from '../data/places'
 import type { CategoryId } from '../data/types'
 import { go } from '../router'
 import { minutesSince, RECENT_MINUTES, timeAgo, useApp } from '../state'
@@ -15,7 +15,7 @@ import { minutesSince, RECENT_MINUTES, timeAgo, useApp } from '../state'
 const PEEK = 164
 
 export function MapScreen({ category, setCategory, selected, setSelected, onCheckIn, here, onLocate }: { category: CategoryId | null; setCategory: (c: CategoryId | null) => void; selected: string | null; setSelected: (id: string | null) => void; onCheckIn: (id: string) => void; here: { x: number; y: number } | null; onLocate: () => void }) {
-  const { me, feed, peopleAt, person, nearby, unread } = useApp()
+  const { me, feed, peopleAt, person, nearby, unread, version, announcement } = useApp()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const dragFrom = useRef(0)
@@ -24,7 +24,7 @@ export function MapScreen({ category, setCategory, selected, setSelected, onChec
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
     return places.filter((p) => (!category || p.category === category) && (!q || `${p.name} ${p.kind} ${p.address}`.toLowerCase().includes(q)))
-  }, [query, category])
+  }, [query, category, version]) // eslint-disable-line
 
   const place = selected && !open ? shown.find((p) => p.id === selected) : undefined
   const latest = feed.filter((c, i) => minutesSince(c.at) < RECENT_MINUTES && feed.findIndex((o) => o.personId === c.personId) === i)
@@ -50,6 +50,7 @@ export function MapScreen({ category, setCategory, selected, setSelected, onChec
             {query && <IconButton icon="close" label="Clear search" onClick={() => { setQuery(''); setOpen(false) }} />}
           </div>
         </div>
+        {announcement && <p role="status" className="bg-highlight px-4 py-2 text-small font-semibold text-brand">{announcement}</p>}
       </header>
 
       <div className="relative min-h-0 flex-1">
@@ -111,7 +112,7 @@ export function MapScreen({ category, setCategory, selected, setSelected, onChec
                 </div>
               ) : (
                 <div className="carousel px-4 pb-4">
-                  {count === 0 && ['kerris', 'tractor-museum', 'aquatic-centre', 'whissellville', 'pioneer-museum'].flatMap((id) => placeById(id) ?? []).map((p) => (
+                  {count === 0 && ['kerris', 'tractor-museum', 'aquatic-centre', 'whissellville', 'pioneer-museum'].flatMap(listed).map((p) => (
                     <button key={p.id} type="button" onClick={() => setSelected(p.id)} className="flex h-24 w-68 items-center gap-3 overflow-hidden rounded-card border border-line text-left active:bg-canvas">
                       <span className="h-full w-24 shrink-0"><Cover place={p} size="thumb" /></span>
                       <span className="min-w-0 pr-2"><span className="block leading-tight font-bold">{p.name}</span><span className="block truncate text-small text-muted">{p.kind}</span></span>

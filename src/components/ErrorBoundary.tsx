@@ -1,5 +1,6 @@
 import { Component } from 'react'
 import type { ReactNode } from 'react'
+import { reportError } from '../api'
 import { ErrorState } from './ui'
 
 /* Catches a crash anywhere in the app. Shows no technical details. */
@@ -7,6 +8,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
   state = { failed: false }
   static getDerivedStateFromError() {
     return { failed: true }
+  }
+  componentDidCatch(error: unknown) {
+    reportError(String(error))
   }
   render() {
     if (!this.state.failed) return this.props.children

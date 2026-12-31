@@ -27,7 +27,7 @@ export function BadgesScreen() {
   useEffect(() => { if (me) rpc<Record<string, number>>('badge_progress').then(setCounts, () => undefined) }, [me?.id, checkIns.length]) // eslint-disable-line
   const progress = (b: BadgeDefinition): Progress => ({ value: won[b.id] ? b.rule.target : counts[b.id] ?? 0, target: b.rule.target, ...(won[b.id] ? { unlockedAt: won[b.id] } : {}) })
   const [open, setOpen] = useState<BadgeDefinition | null>(null)
-  const all = badges.map((badge) => ({ badge, p: progress(badge) }))
+  const all = badges.filter((b) => won[b.id] || (b.id !== 'founder' && !b.paused)).map((badge) => ({ badge, p: progress(badge) }))
   const earned = all.filter((b) => b.p.unlockedAt).sort((a, b) => (b.p.unlockedAt ?? '').localeCompare(a.p.unlockedAt ?? ''))
   const locked = all.filter((b) => !b.p.unlockedAt)
   const next = [...locked].filter((b) => !b.badge.hidden).sort((a, b) => b.p.value / b.p.target - a.p.value / a.p.target || a.p.target - b.p.target)[0]
@@ -53,13 +53,13 @@ export function BadgesScreen() {
         <section>
           <Heading>In your collection</Heading>
           <ul className="grid grid-cols-2 gap-x-2 gap-y-5">
-            {earned.map(({ badge }) => <li key={badge.id}><button type="button" onClick={() => setOpen(badge)} className="flex w-full flex-col items-center gap-1 rounded-control text-center"><BadgeArt badge={badge} size={148} /><span className="font-bold">{badge.name}</span><span className="text-small text-muted">{rarityLabel[badge.rarity]}</span></button></li>)}
+            {earned.map(({ badge }) => <li key={badge.id}><button type="button" onClick={() => setOpen(badge)} className="flex w-full flex-col items-center gap-1 rounded-control text-center"><BadgeArt badge={badge} size={148} /><span className="font-bold">{badge.name}</span><span className="text-small text-muted">{badge.id === 'founder' ? 'One of one' : rarityLabel[badge.rarity]}</span></button></li>)}
           </ul>
         </section>
       )}
       <section>
         <Heading>{earned.length ? 'Still out there' : 'All badges'}</Heading>
-        <p className="text-muted">{earned.length} of {badges.length} collected</p>
+        <p className="text-muted">{earned.length} of {all.length} collected</p>
       </section>
       {badgeCategories.map((group) => ({ group, list: locked.filter((b) => b.badge.category === group) })).filter((g) => g.list.length).map(({ group, list }) => (
       <section key={group}>
@@ -84,7 +84,7 @@ export function BadgesScreen() {
           <div className="-mx-5 grid place-items-center bg-canvas py-6"><span className={sheet.unlockedAt ? 'badge-pop' : ''}><BadgeArt badge={open} size={200} state={sheet.unlockedAt || !open.hidden ? 'earned' : 'locked'} /></span></div>
           <p className="text-title leading-snug">{secret ? "We can't tell you how to get this one. You'll know." : open.description}</p>
           <dl className="grid grid-cols-2 gap-3">
-            <div className="rounded-control bg-canvas p-3"><dt className="text-small text-muted">Rarity</dt><dd className="font-bold">{open.hidden ? 'Hidden' : rarityLabel[open.rarity]}</dd></div>
+            <div className="rounded-control bg-canvas p-3"><dt className="text-small text-muted">Rarity</dt><dd className="font-bold">{open.id === 'founder' ? 'One of one' : open.hidden ? 'Hidden' : rarityLabel[open.rarity]}</dd></div>
             <div className="rounded-control bg-canvas p-3"><dt className="text-small text-muted">{sheet.unlockedAt ? 'Unlocked' : 'Status'}</dt><dd className="flex items-center gap-1.5 font-bold">{sheet.unlockedAt ? new Date(sheet.unlockedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : <><Icon name="lock" size={16} />Locked</>}</dd></div>
           </dl>
           {!secret && !sheet.unlockedAt && <div><p className="mb-2 font-semibold">{open.unlock}</p><Bar progress={sheet} /><p className="mt-1.5 text-small text-muted">{sheet.value} of {sheet.target}</p></div>}

@@ -1,8 +1,6 @@
 name: Refresh Westlock map
 on:
   workflow_dispatch:
-  push:
-    paths: [scripts/fetch-map.mjs]
 permissions:
   contents: write
 jobs:

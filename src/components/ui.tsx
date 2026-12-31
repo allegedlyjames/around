@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ButtonHTMLAttributes, ReactNode, SyntheticEvent } from 'react'
-import type { Person } from '../data/types'
+import { avatarUrl } from '../api'
+import type { Author, Person } from '../data/types'
 import { Icon } from './Icons'
 import type { IconName } from './Icons'
 import { Portrait } from './Portrait'
@@ -63,12 +64,29 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   )
 }
 
-/** People are always circles. Places never are. */
-export function Avatar({ person, size = 44, ring = true }: { person: Person; size?: number; ring?: boolean }) {
+/** A person's own picture, or the drawn portrait they chose. */
+export function Face({ of }: { of: Author }) {
+  const [failed, setFailed] = useState<string | null>(null)
+  if (of.avatar && failed !== of.avatar) return <img src={avatarUrl(of.avatar)} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed(of.avatar ?? null)} className="size-full object-cover" />
+  return <Portrait look={looks[of.look] ?? looks[0]} />
+}
+
+/** Marks the one founder account, wherever their name appears. */
+export function FounderMark({ of, size = 18 }: { of: { founder?: boolean }; size?: number }) {
+  if (!of.founder) return null
   return (
-    <span aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.42 }} className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-action font-bold text-on-brand ${ring ? 'border-2 border-surface' : ''}`}>
-      <Portrait look={looks[person.look] ?? looks[0]} />
-    </span>
+    <svg viewBox="0 0 24 24" width={size} height={size} role="img" aria-label="Founder" className="ml-1 inline-block shrink-0 align-[-0.18em]">
+      <title>Founder of around</title>
+      <path d="M12 .8l2.6 2 3.2-.4 1.2 3 3 1.2-.4 3.2 2 2.2-2 2.2.4 3.2-3 1.2-1.2 3-3.2-.4-2.6 2-2.6-2-3.2.4-1.2-3-3-1.2.4-3.2-2-2.2 2-2.200L2 6.600l3-1.2 1.2-3 3.2.4z" fill="#e2a21b" />
+      <circle cx="12" cy="12" r="7.2" fill="#142b4d" /><circle cx="12" cy="12" r="3.7" fill="none" stroke="#fff" strokeWidth="2" pathLength="100" strokeDasharray="80 20" transform="rotate(-20 12 12)" strokeLinecap="round" /><circle cx="15" cy="9" r="1.7" fill="#ffcf4d" />
+    </svg>
+  )
+}
+
+/** People are always circles. Places never are. */
+export function Avatar({ person, size = 44, ring = true }: { person: Author; size?: number; ring?: boolean }) {
+  return (
+    <span aria-hidden="true" style={{ width: size, height: size }} className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-action ${ring ? 'border-2 border-surface' : ''}`}><Face of={person} /></span>
   )
 }
 

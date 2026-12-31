@@ -3,12 +3,13 @@ import { CollectionCard, FeatureCard, Heading, PlaceCard, PlaceRow } from '../co
 import { CategoryTile } from '../components/MapMarker'
 import { Cover, Photo } from '../components/Photo'
 import { Button, Card, IconButton } from '../components/ui'
-import { categories, collections, placeById, places } from '../data/places'
+import { categories, collections, listed, placeById, places } from '../data/places'
 import type { CategoryId, Collection } from '../data/types'
 import { back, go, useScrollMemory } from '../router'
 import { useApp } from '../state'
+import { SuggestPlace } from './SuggestPlace'
 
-const pick = (...ids: string[]) => ids.flatMap((id) => placeById(id) ?? [])
+const pick = (...ids: string[]) => ids.flatMap(listed)
 
 export function ExploreScreen({ onCategory }: { onCategory: (c: CategoryId) => void }) {
   const { peopleAt, saved } = useApp()
@@ -61,6 +62,7 @@ export function ExploreScreen({ onCategory }: { onCategory: (c: CategoryId) => v
           </div>
         )}
       </section>
+      <SuggestPlace />
       <p className="text-small text-muted">{places.length} places in the Town of Westlock so far. Places without a licensed photo are drawn.</p>
     </Screen>
   )

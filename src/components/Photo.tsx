@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { openPhoto } from '../api'
 import { photos } from '../data/photos'
 import type { PhotoId, Place } from '../data/types'
 import { Icon } from './Icons'
@@ -31,6 +32,15 @@ export function Photo({ id, size, className = '', eager = false, decorative = fa
 /** A place's picture: a real, credited photo when we have one, otherwise a drawing for its category. */
 export function Cover({ place, size, eager = false }: { place: Place; size: 'thumb' | 'card' | 'wide'; eager?: boolean }) {
   const [failed, setFailed] = useState(false)
+  const shot = place.shots?.[0]
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!shot) return setUrl(null)
+    let here = true
+    openPhoto(shot.path, 'place-photos').then((u) => { if (here) setUrl(u) }, () => { if (here) setUrl(null) })
+    return () => { here = false }
+  }, [shot?.path]) // eslint-disable-line
+  if (shot && url) return <img src={url} alt={place.name} className="size-full object-cover" />
   if (!place.photo || failed) return <PlaceArt place={place} />
   return <img src={`places/${place.id}-${size === 'wide' ? 960 : 480}.webp`} alt={place.name} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setFailed(true)} className="size-full object-cover" />
 }

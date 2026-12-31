@@ -112,9 +112,13 @@ export const signUp = async (email: string, password: string) => accept(await ca
 export const resend = (email: string) => call(`/auth/v1/resend?redirect_to=${home()}`, { type: 'signup', email })
 export const signIn = async (email: string, password: string) => { accept(await call<Tokens>('/auth/v1/token?grant_type=password', { email, password })) }
 export const forgot = (email: string) => call(`/auth/v1/recover?redirect_to=${home()}`, { email })
-export const setPassword = async (password: string) => call('/auth/v1/user', { password }, 'PUT', await token())
-export async function signOut() {
-  try { await call('/auth/v1/logout?scope=local', undefined, 'POST', await token()) } catch { /* Leaving still works offline. */ }
+/** Changing the password also signs out every other device. */
+export async function setPassword(password: string) {
+  await call('/auth/v1/user', { password }, 'PUT', await token())
+  await call('/auth/v1/logout?scope=others', undefined, 'POST', await token()).catch(() => undefined)
+}
+export async function signOut(everywhere = false) {
+  try { await call(`/auth/v1/logout?scope=${everywhere ? 'global' : 'local'}`, undefined, 'POST', await token()) } catch { /* Leaving still works offline. */ }
   forgetSession()
 }
 export function forgetSession() {
@@ -128,38 +132,38 @@ export const visit = async <T,>(name: string, args: Record<string, unknown> = {}
 /* Check-in photos live in a private bucket, so they are fetched with the session and never have a public address. */
 const FILES = '/storage/v1/object'
 async function file(path: string, init: RequestInit) {
-  const access = await token()
+  const access = hasSession() ? await token() : null
   let res: Response
-  try { res = await fetch(URL_ + path, { ...init, headers: { apikey: KEY, Authorization: `Bearer ${access}`, ...init.headers } }) } catch { throw new AppError("The photo couldn't be sent or loaded. Check your connection.") }
-  if (!res.ok) throw new AppError('That photo could not be used. Try another one, or check in without it.')
+  try { res = await fetch(URL_ + path, { ...init, headers: { apikey: KEY, ...(access ? { Authorization: `Bearer ${access}` } : {}), ...init.headers } }) } catch { throw new AppError("The picture couldn't be sent or loaded. Check your connection.") }
+  if (!res.ok) {
+    const said = (await res.json().catch(() => ({}))) as { message?: unknown }
+    throw new AppError(path.startsWith(UPLOAD) && typeof said.message === 'string' ? said.message : "That picture couldn't be used. Try another one.")
+  }
   return res
 }
-export async function uploadPhoto(user: string, photo: Blob) {
-  const path = `${user}/${crypto.randomUUID()}.jpg`
-  await file(`${FILES}/photos/${path}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: photo })
-  return path
+/* Every picture goes through a server function that checks it, redraws it without hidden data, and picks its name. */
+const UPLOAD = '/functions/v1/upload'
+export async function upload(kind: 'avatar' | 'place' | 'check_in', picture: Blob, extra: Record<string, string> = {}) {
+  const res = await file(`${UPLOAD}?${new URLSearchParams({ kind, ...extra }).toString()}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: picture })
+  return ((await res.json()) as { path: string }).path
 }
+export const forgetPictures = (what: 'avatar' | 'everything') => file(`${UPLOAD}?what=${what}`, { method: 'DELETE' })
+export const avatarUrl = (path: string) => `${URL_}${FILES}/public/avatars/${encodeURIComponent(path)}`
+/** Moderators only; the storage rules check. */
+export const dropFile = (bucket: 'avatars' | 'place-photos', path: string) => file(`${FILES}/${bucket}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: [path] }) })
 export const removePhotos = (paths: string[]) => file(`${FILES}/photos`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: paths }) })
-export async function removeAllPhotos(user: string) {
-  for (let i = 0; i < 5; i += 1) {
-    const res = await file(`${FILES}/list/photos`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix: user, limit: 100 }) })
-    const names = ((await res.json()) as { name: string }[]).map((f) => `${user}/${f.name}`)
-    if (!names.length) return
-    await removePhotos(names)
-  }
-}
 const opened = new Map<string, Promise<string>>()
-export function openPhoto(path: string): Promise<string> {
+export function openPhoto(path: string, bucket: 'photos' | 'place-photos' = 'photos'): Promise<string> {
   let url = opened.get(path)
   if (!url) {
-    url = file(`${FILES}/authenticated/photos/${path}`, {}).then((r) => r.blob()).then((b) => URL.createObjectURL(b))
+    url = file(`${FILES}/authenticated/${bucket}/${path}`, {}).then((r) => r.blob()).then((b) => URL.createObjectURL(b))
     url.catch(() => opened.delete(path))
     opened.set(path, url)
   }
   return url
 }
 /** Redraws a picture at a sensible size. Redrawing also drops hidden details such as where it was taken. */
-export async function shrink(source: File): Promise<Blob> {
+export async function shrink(source: Blob): Promise<Blob> {
   try {
     const image = await createImageBitmap(source, { imageOrientation: 'from-image' })
     const k = Math.min(1, 1280 / Math.max(image.width, image.height))
@@ -174,3 +178,8 @@ export async function shrink(source: File): Promise<Blob> {
 }
 
 export const rpc = async <T,>(name: string, args: Record<string, unknown> = {}) => call<T>(`/rest/v1/rpc/${name}`, args, 'POST', await token())
+
+/** Tells the founder something broke: the screen and the message, nothing the person typed. */
+export function reportError(message: string) {
+  if (hasSession()) void rpc('report_error', { screen: window.location.hash.slice(1).split('-')[0] || 'map', message: message.slice(0, 300) }).catch(() => undefined)
+}

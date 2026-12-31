@@ -5,7 +5,7 @@ import { Screen } from '../components/AppShell'
 import { ActivityCard, Blank, Heading, nameOf, SignInCard } from '../components/cards'
 import { Icon } from '../components/Icons'
 import { Spot } from '../components/PlaceArt'
-import { Avatar, Button, Card, IconButton, Modal, Segmented, Sheet } from '../components/ui'
+import { Avatar, Button, Card, FounderMark, IconButton, Modal, Segmented, Sheet } from '../components/ui'
 import { placeById } from '../data/places'
 import type { CheckIn, Person } from '../data/types'
 import { back, go, useScrollMemory } from '../router'
@@ -47,7 +47,7 @@ export function FriendsScreen({ view }: { view: 'friends' | 'activity' }) {
         <>
           {incoming.map((p) => (
             <section key={p.id} aria-label="Friend request" className="rounded-card bg-brand p-4 text-on-brand">
-              <div className="flex items-center gap-3"><Avatar person={p} size={60} /><div className="min-w-0"><p><strong>{nameOf(p)}</strong> wants to be friends</p><p className="text-small text-on-brand-muted">{p.username}</p></div></div>
+              <div className="flex items-center gap-3"><Avatar person={p} size={60} /><div className="min-w-0"><p><strong>{nameOf(p)}</strong><FounderMark of={p} /> wants to be friends</p><p className="text-small text-on-brand-muted">{p.username}</p></div></div>
               <div className="on-brand mt-4 grid grid-cols-2 gap-3">
                 <button type="button" onClick={() => void act(() => rpc('answer_friend_request', { sender: p.id, accept: false }), 'Request declined')} className="min-h-11 rounded-control border border-on-brand-muted font-semibold">Decline</button>
                 <button type="button" onClick={() => void act(() => rpc('answer_friend_request', { sender: p.id, accept: true }), `You and ${nameOf(p)} are friends`)} className="min-h-11 rounded-control bg-surface font-semibold text-action">Accept</button>
@@ -63,7 +63,7 @@ export function FriendsScreen({ view }: { view: 'friends' | 'activity' }) {
                   return (
                     <button key={f.id} type="button" onClick={() => go(`friend-${f.id}`)} className="flex min-h-18 w-full items-center gap-3 px-3.5 py-2.5 text-left active:bg-canvas">
                       <Avatar person={f} size={52} ring={false} />
-                      <span className="min-w-0 flex-1"><span className="block truncate text-[1.0625rem] font-bold">{nameOf(f)}</span><span className="block text-small text-muted">{last ? `${placeById(last.placeId)?.name ?? ''}, ${timeAgo(last.at)}` : 'Nothing shared in the last 30 days'}</span></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-[1.0625rem] font-bold">{nameOf(f)}<FounderMark of={f} /></span><span className="block text-small text-muted">{last ? `${placeById(last.placeId)?.name ?? ''}, ${timeAgo(last.at)}` : 'Nothing shared in the last 30 days'}</span></span>
                       <Icon name="chevron" size={18} />
                     </button>
                   )
@@ -96,8 +96,9 @@ export function FriendScreen({ friend }: { friend: Person }) {
         <header className="on-brand relative flex flex-col items-center bg-brand px-4 pt-14 pb-7 text-center text-on-brand md:rounded-b-card">
           <IconButton icon="back" label="Back" onClick={back} className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3" />
           <Avatar person={friend} size={128} />
-          <h1 className="mt-2 text-[2rem] leading-tight font-extrabold tracking-tight">{name}</h1>
+          <h1 className="mt-2 text-[2rem] leading-tight font-extrabold tracking-tight">{name}<FounderMark of={friend} size={26} /></h1>
           <p className="text-on-brand-muted">{friend.username}</p>
+          {friend.founder && <p className="mt-1 font-semibold text-highlight">Founder of around</p>}
           {friend.bio && <p className="mt-2 text-title leading-snug">{friend.bio}</p>}
         </header>
         <div className="flex flex-col gap-8 px-4 pt-6">

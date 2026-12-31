@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { reportError } from './api'
 import { App } from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { AppProvider } from './state'
@@ -7,6 +8,9 @@ import './styles/app.css'
 
 /* Keeps the app opening without a connection. Only in the published app, never while developing. */
 if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => undefined)
+
+window.addEventListener('error', (e) => reportError(e.message))
+window.addEventListener('unhandledrejection', (e) => reportError(String(e.reason)))
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root')

@@ -16,6 +16,7 @@ import { CheckInScreen } from './screens/CheckInScreen'
 import { CollectionScreen, ExploreScreen } from './screens/ExploreScreen'
 import { FriendScreen, FriendsScreen } from './screens/FriendsScreen'
 import { Help, Privacy, Terms } from './screens/Legal'
+import { ConsoleScreen } from './screens/ConsoleScreen'
 import { ModerationScreen } from './screens/ModerationScreen'
 import { NotificationsScreen } from './screens/NotificationsScreen'
 import { MapScreen } from './screens/MapScreen'
@@ -98,6 +99,7 @@ export function App() {
       case 'passport': return <PassportScreen />
       case 'notifications': return <NotificationsScreen />
       case 'moderation': return me?.moderator ? <ModerationScreen /> : <Missing />
+      case 'console': return me?.founder ? <ConsoleScreen /> : <Missing />
       case 'privacy': return <Privacy />
       case 'terms': return <Terms />
       case 'help': return <Help onReplay={() => setReplay(true)} />
