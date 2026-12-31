@@ -45,7 +45,7 @@ function Frame({ title, body, children }: { title: string; body?: string; childr
 }
 
 const Problem = ({ children }: { children: string }) => (children ? <p role="alert" className="rounded-control border border-danger bg-surface p-3 font-semibold text-danger">{children}</p> : null)
-const TextLink = ({ to, children }: { to: Screen; children: ReactNode }) => <button type="button" onClick={() => go(to)} className="min-h-11 font-semibold text-action underline underline-offset-3">{children}</button>
+const TextLink = ({ to, children, inline = false }: { to: Screen; children: ReactNode; inline?: boolean }) => <button type="button" onClick={() => go(to)} className={inline ? 'py-1 font-semibold text-action underline underline-offset-3' : 'min-h-11 font-semibold text-action underline underline-offset-3'}>{children}</button>
 const NotReady = () => (api.accountsReady ? null : <p role="status" className="rounded-control bg-brand p-4 text-on-brand"><strong className="block">Accounts aren't switched on yet</strong>You can look around Westlock in the meantime.</p>)
 
 /** Runs a form's work once at a time and shows what went wrong. */
@@ -99,7 +99,7 @@ export function SignUp() {
         <Problem>{problem}</Problem>
         <Button type="submit" block disabled={busy || !api.accountsReady}>{busy ? 'Creating your account…' : 'Create account'}</Button>
       </form>
-      <p className="text-small text-muted">By creating an account you agree to the <TextLink to="terms">terms</TextLink> and <TextLink to="privacy">privacy notice</TextLink>.</p>
+      <p className="text-small text-muted">By creating an account you agree to the <TextLink inline to="terms">terms</TextLink> and <TextLink inline to="privacy">privacy notice</TextLink>.</p>
       <p>Already have an account? <TextLink to="sign-in">Sign in</TextLink></p>
     </Frame>
   )

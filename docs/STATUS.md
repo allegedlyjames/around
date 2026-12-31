@@ -1,36 +1,27 @@
 # Status
 
-- **Phase 1**: approved, on `main`.
-- **Second design pass**: done, waiting for approval, on `design-pass-2`. See `REDESIGN.md`.
+`main`: approved Phase 1. `design-pass-2`: approved redesign. `launch`: the real app, in progress.
 
-## What the design pass added
-Photography, drawn portraits, category markers with clustering, full place pages, a magazine-style
-Explore, collections, friend pages, a sample friend request, likes, photos on check-ins, fifteen drawn
-badges with preview progress, an editable profile, a passport with stamps, and a new welcome screen.
+## Works, tested against a real PostgreSQL database
+Sign-up, email confirmation, sign-in, password reset, profile, one-time tutorial saved to the account,
+real check-ins with server-side points and badges, passport, saved places, friends by username,
+friends-only and private check-ins, block, report, data download, account deletion.
 
-## Known issues and limits
-- All places, people, reviews, tips and check-ins are samples. Ratings are averages of the sample reviews shown.
-- Photos are illustrative and credited. None shows a Westlock business.
-- The map is a drawing of an invented town. Leaflet replaces it later.
-- Your check-ins, photos, likes and profile stay in this browser. Phones allow about 5 MB, roughly 40 photos.
-- Badge progress is a local preview. The server must award real badges, points and levels.
-- Writing reviews, tips and comments is not built. Those need accounts.
-- No service worker, so the app does not open offline.
+## Needs an account from the owner
+Supabase (free) for accounts and data, then Cloudflare Pages (free) for the web address.
 
-## QA and security log, second design pass
-| Test | Result | Severity | Issue | Fix | Retest |
-| --- | --- | --- | --- | --- | --- |
-| 131 browser checks, 320 to 1280 px wide | Pass | - | - | - | - |
-| Marker tap areas | Fixed | Medium | Invisible width blocked neighbouring markers | Only the marker and its name can be tapped | Pass |
-| HTML typed into captions and names | Pass | - | Shown as text | - | - |
-| Photo upload: SVG, fake and oversized files | Pass (size limit not exercised) | - | SVG and unreadable files refused | - | - |
-| Photo privacy | By design | - | Photos carry hidden location data | Redrawn before saving, which removes it | - |
-| Tampered saved data, including script links | Pass | - | Dropped on load | - | - |
-| Invalid links | Pass | - | Show a "not here" page or the map | - | - |
-| Pending friend's activity | Pass | - | Hidden until the request is accepted | - | - |
-| Requests to other servers | Pass | - | None made | - | - |
-| Location access | Pass | - | Never requested | - | - |
-| Code check (ESLint, core rules) | Pass | - | - | - | - |
-| Package vulnerability scan | Not run | - | No package registry in the build environment | Run `npm audit` after the first install | - |
-| Vite build and full React types | Not run | - | Same reason. Built with esbuild and the Tailwind compiler; types checked against a stand-in | Run `npm run build` after the first install | - |
-| Login, RLS, API | Not applicable | - | No backend yet | Phase 3 | - |
+## Before opening to the public
+- Email: Supabase's built-in sender is for testing only. Connect a proper email sender.
+- Privacy notice and terms are drafts. Alberta's PIPA and Canada's PIPEDA need a review, and a contact address.
+- Someone has to read reports. For now that is the `reports` table in Supabase.
+- Confirm the four places marked "listed": Ramzi's, Apollo Pizza, Alberta Cafe, Boston Pizza.
+- Leaked-password protection and CAPTCHA are Supabase settings to switch on.
+
+## Not built yet
+Reviews, tips, comments, likes, photos on check-ins, notifications, mayorships, corrections, a moderator screen,
+live location sharing. Check-ins rely on honesty: they are limited per hour and per day, but position is not verified.
+
+## Places
+37 records in `src/data/places.json`, each with a source and the date checked. Run `node scripts/build-setup.mjs` after editing.
+Left out because no reliable source was found: Between The Buns, Mr.ChefAngel, Courtyard Buffet. The Rotary Walking Trail
+is real but has no confirmed starting point to pin. No venue photos are used: covers are labelled illustrations or the map.

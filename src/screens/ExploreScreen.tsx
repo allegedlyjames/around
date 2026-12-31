@@ -43,7 +43,7 @@ export function ExploreScreen({ onCategory }: { onCategory: (c: CategoryId) => v
         </div>
       </section>
 
-      <section><Heading>Eat and drink downtown</Heading><div className="carousel -mx-4 px-4">{pick('kerris', 'bloom', 'alberta-cafe', 'ramzis', 'basiles').map((p) => <PlaceCard key={p.id} place={p} />)}</div></section>
+      <section><Heading>Eat and drink</Heading><div className="carousel -mx-4 px-4">{pick('kerris', 'bloom', 'alberta-cafe', 'ramzis', 'basiles').map((p) => <PlaceCard key={p.id} place={p} />)}</div></section>
       <section><Heading>Collections</Heading><div className="carousel -mx-4 px-4">{collections.map((c) => <CollectionCard key={c.id} collection={c} />)}</div></section>
       <section><Heading>Independent shops</Heading><Card className="divide-y divide-line overflow-hidden">{pick('am-clothing', 'lous', 'butcher').map((p) => <PlaceRow key={p.id} place={p} onOpen={open} />)}</Card></section>
       <section><Heading>At the north end of 100 Avenue</Heading>{pick('whissellville').map((p) => <FeatureCard key={p.id} place={p} />)}</section>

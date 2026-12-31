@@ -5,6 +5,9 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { AppProvider } from './state'
 import './styles/app.css'
 
+/* Keeps the app opening without a connection. Only in the published app, never while developing. */
+if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => undefined)
+
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root')
 createRoot(root).render(
