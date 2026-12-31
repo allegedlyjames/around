@@ -15,9 +15,21 @@ const reply = (status: number, body: unknown) => new Response(JSON.stringify(bod
 const rpc = (name: string, args: unknown, token: string, key: string) => fetch(`${URL_}/rest/v1/rpc/${name}`, { method: 'POST', headers: { apikey: key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args) })
 const store = (path: string, init: RequestInit) => fetch(`${URL_}/storage/v1/object/${path}`, { ...init, headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, ...init.headers } })
 
+/** Takes in the whole body, but keeps no more than the limit. Refusing without reading would leave the sender hanging. */
+async function read(req: Request): Promise<Uint8Array | null> {
+  const parts: Uint8Array[] = []
+  let total = 0
+  for await (const part of req.body ?? []) {
+    total += part.length
+    if (total <= MAX_BYTES) parts.push(part)
+  }
+  return total > MAX_BYTES ? null : new Uint8Array(await new Blob(parts).arrayBuffer())
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors })
   try {
+    const body = req.method === 'POST' ? await read(req) : new Uint8Array()
     const token = /^Bearer (.+)$/.exec(req.headers.get('authorization') ?? '')?.[1] ?? ''
     const who = token ? await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: PUBLIC, Authorization: `Bearer ${token}` } }) : null
     if (!who?.ok) return reply(401, { message: 'Sign in first' })
@@ -32,13 +44,13 @@ Deno.serve(async (req) => {
       return reply(200, { removed: files.length })
     }
     if (req.method !== 'POST') return reply(405, { message: 'Not here' })
+    if (!body) return reply(413, { message: 'That picture is too big.' })
 
-    if (Number(req.headers.get('content-length') ?? 0) > MAX_BYTES) return reply(413, { message: 'That picture is too big.' })
     const slot = await rpc('upload_slot', { kind: ask.get('kind'), place: ask.get('place'), credit: ask.get('credit') }, token, PUBLIC)
     const given = await slot.json()
     if (!slot.ok) return reply(400, { code: given.code, message: given.code === 'P0001' ? given.message : 'That picture could not be added.' })
 
-    const picture = clean(new Uint8Array(await req.arrayBuffer()), jpeg)
+    const picture = clean(body, jpeg)
     const saved = await store(`${given.bucket}/${given.path}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=86400', 'x-upsert': 'false' }, body: picture })
     if (!saved.ok) throw new Error(`storage said ${saved.status}`)
     const done = await rpc('finish_upload', { file: given.path }, SERVICE, SERVICE)
