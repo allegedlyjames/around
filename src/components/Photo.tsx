@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { photos } from '../data/photos'
 import type { PhotoId, Place } from '../data/types'
 import { Icon } from './Icons'
-import { MiniMap } from './TownMap'
+import { PlaceArt } from './PlaceArt'
 
 /*
   One photo, three file sizes. The browser picks the smallest that looks sharp and loads it only
@@ -28,13 +28,9 @@ export function Photo({ id, size, className = '', eager = false, decorative = fa
   )
 }
 
-/** A place's picture. We have no real venue photos yet, so it is either a labelled illustrative photo or the real map. */
+/** A place's picture: a real, credited photo when we have one, otherwise a drawing for its category. */
 export function Cover({ place, size, eager = false }: { place: Place; size: 'thumb' | 'card' | 'wide'; eager?: boolean }) {
-  if (!place.photo) return <MiniMap places={[place]} centre={{ x: place.x, y: place.y - (size === 'thumb' ? 40 : 0) }} zoom={size === 'thumb' ? 0.3 : 0.42} label={`Map around ${place.name}`} />
-  return (
-    <span className="relative block size-full">
-      <Photo id={place.photo} size={size} eager={eager} decorative />
-      {size === 'card' && <span className="absolute top-2 left-2 rounded bg-surface/92 px-1.5 text-[0.6875rem] font-semibold text-muted">Illustration</span>}
-    </span>
-  )
+  const [failed, setFailed] = useState(false)
+  if (!place.photo || failed) return <PlaceArt place={place} />
+  return <img src={`places/${place.id}-${size === 'wide' ? 960 : 480}.webp`} alt={place.name} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setFailed(true)} className="size-full object-cover" />
 }

@@ -7,8 +7,9 @@ import type { CheckIn, Collection, Person, Place } from '../data/types'
 import { go } from '../router'
 import { timeAgo, useApp } from '../state'
 import { Icon } from './Icons'
-import { MapMarker } from './MapMarker'
+import { CategoryTile } from './MapMarker'
 import { Cover } from './Photo'
+import { Spot } from './PlaceArt'
 import { Portrait } from './Portrait'
 import { Avatar, AvatarStack, Button, IconButton, Sheet } from './ui'
 
@@ -102,8 +103,7 @@ export function FeatureCard({ place }: { place: Place }) {
       <button type="button" onClick={() => go(`place-${place.id}`)} className="block w-full text-left">
         <span className="block aspect-[5/2] overflow-hidden"><Cover place={place} size="card" /></span>
         <span className="relative block p-4 pt-3">
-          {place.photo && <span className="absolute -top-9 left-3 scale-110"><MapMarker category={place.category} /></span>}
-          <span className={`block text-small text-muted ${place.photo ? 'pl-14' : ''}`}>{place.kind}, {place.address}</span>
+          <span className="block text-small text-muted">{place.kind}, {place.address}</span>
           <span className="mt-2 block text-title font-bold">{place.name}</span>
           <span className="mt-0.5 block text-muted">{place.about}</span>
         </span>
@@ -159,8 +159,8 @@ function Moment({ path, alt }: { path: string; alt: string }) {
     openPhoto(path).then((u) => { if (here) setUrl(u) }, () => { if (here) setGone(true) })
     return () => { here = false }
   }, [path])
-  if (gone) return <p className="mx-3.5 mb-3 rounded-control bg-canvas p-3 text-small text-muted">This photo couldn't be loaded.</p>
-  return <span className="block aspect-[4/3] bg-canvas">{url && <img src={url} alt={alt} className="size-full object-cover" />}</span>
+  if (gone) return <p className="mt-3 rounded-control bg-canvas p-3 text-small text-muted">This photo couldn't be loaded.</p>
+  return <span className="mt-3 block aspect-[16/10] overflow-hidden rounded-control bg-canvas">{url && <img src={url} alt={alt} className="size-full object-cover" />}</span>
 }
 
 /** A check-in as a social update. */
@@ -181,19 +181,19 @@ export function ActivityCard({ item, onRemove, atPlace = false }: { item: CheckI
   const button = 'flex min-h-11 items-center gap-1.5 rounded-control px-2.5 text-small font-semibold'
   return (
     <article className="overflow-hidden rounded-card border border-line bg-surface">
-      <div className="flex items-start gap-3 p-3.5">
-        <button type="button" aria-label={mine ? 'Your profile' : `${name}'s profile`} onClick={() => go(mine ? 'profile' : `friend-${who.id}`)} className="rounded-full"><Avatar person={who} size={46} ring={false} /></button>
-        <div className="min-w-0 flex-1">
-          <p className="leading-snug">
-            <span className="font-bold">{name}</span> checked in{!atPlace && ' at '}
-            {!atPlace && <button type="button" onClick={() => go(`place-${place.id}`)} className="text-left font-bold text-action">{place.name}</button>}
-          </p>
-          <p className="mt-0.5 flex items-center gap-1 text-small text-muted">{item.audience === 'private' && <><Icon name="lock" size={14} />Only you, </>}{timeAgo(item.at)}</p>
-          {item.caption && <p className="mt-2 text-[1.0625rem] break-words">{item.caption}</p>}
+      <div className="p-3.5">
+        <div className="flex items-center gap-3">
+          <button type="button" aria-label={mine ? 'Your profile' : `${name}'s profile`} onClick={() => go(mine ? 'profile' : `friend-${who.id}`)} className="shrink-0 rounded-full"><Avatar person={who} size={48} ring={false} /></button>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[1.0625rem] leading-snug font-bold">{name}</p>
+            <p className="flex items-center gap-1 text-small text-muted">{timeAgo(item.at)}{mine && ','}{mine && <><Icon name={item.audience === 'private' ? 'lock' : 'friends'} size={14} />{item.audience === 'private' ? 'only you' : 'approved friends'}</>}</p>
+          </div>
+          {onRemove && <IconButton icon="close" label={`Remove check-in at ${place.name}`} onClick={onRemove} className="-mr-1.5 text-muted" />}
         </div>
-        {onRemove ? <IconButton icon="close" label={`Remove check-in at ${place.name}`} onClick={onRemove} className="-mt-1.5 -mr-1.5 text-muted" /> : <span className="scale-90"><MapMarker category={place.category} /></span>}
+        {!atPlace && <button type="button" onClick={() => go(`place-${place.id}`)} className="mt-2 flex min-h-11 w-full items-center gap-2.5 rounded-control bg-canvas px-2 py-1.5 text-left font-semibold"><CategoryTile category={place.category} size={30} /><span className="min-w-0 flex-1 leading-tight">{place.name}</span><Icon name="chevron" size={16} /></button>}
+        {item.caption && <p className="mt-2.5 text-[1.0625rem] leading-normal break-words">{item.caption}</p>}
+        {item.photo && <Moment path={item.photo} alt={`${mine ? 'Your' : `${name}'s`} photo from ${place.name}`} />}
       </div>
-      {item.photo && <Moment path={item.photo} alt={`${mine ? 'Your' : `${name}'s`} photo from ${place.name}`} />}
       {item.audience === 'friends' && (
         <div className="flex items-center gap-1 border-t border-line px-1.5">
           <button type="button" aria-pressed={item.liked} aria-label={`Like, ${item.likes}`} onClick={() => like(item)} className={`${button} ${item.liked ? 'text-like' : 'text-muted'}`}><Icon name="heart" size={20} filled={item.liked} />{item.likes || 'Like'}</button>
@@ -221,13 +221,24 @@ export function ActivityCard({ item, onRemove, atPlace = false }: { item: CheckI
   )
 }
 
+/** An empty screen: what goes here, and the one thing to do next. */
 export function Blank({ art, title, body, action, onAction }: { art: ReactNode; title: string; body: string; action?: string; onAction?: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-1 rounded-card border border-line bg-surface px-6 py-8 text-center">
+    <div className="flex flex-col items-center rounded-card border border-line bg-surface px-5 py-6 text-center">
       {art}
-      <h2 className="mt-3 text-title font-bold">{title}</h2>
-      <p className="max-w-xs text-muted">{body}</p>
+      <h3 className="mt-3 text-title font-bold text-balance">{title}</h3>
+      <p className="mt-1 max-w-xs text-muted text-pretty">{body}</p>
       {action && <Button className="mt-4" onClick={onAction}>{action}</Button>}
+    </div>
+  )
+}
+
+/** The same idea on one line, for sections inside a page. */
+export function BlankRow({ art, title, body, action, onAction }: { art: string; title: string; body: string; action?: string; onAction?: () => void }) {
+  return (
+    <div className="flex items-center gap-4 rounded-card border border-line bg-surface p-4">
+      <Spot art={art} size={68} />
+      <div className="min-w-0"><p className="font-bold">{title}</p><p className="text-small text-muted">{body}</p>{action && <button type="button" onClick={onAction} className="-mb-2 min-h-11 font-semibold text-action">{action}</button>}</div>
     </div>
   )
 }

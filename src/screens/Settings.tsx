@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { rpc } from '../api'
 import { Heading } from '../components/cards'
-import { Card } from '../components/ui'
+import { Icon } from '../components/Icons'
+import { Button, Card, Modal } from '../components/ui'
 import { useApp } from '../state'
 import type { NoticeKind } from '../state'
 
@@ -32,14 +34,28 @@ function Switch({ label, note, on, onChange }: { label: string; note?: string; o
 }
 
 export function Settings() {
-  const { me, act } = useApp()
+  const { me, act, checkIns, sharing } = useApp()
+  const [asking, setAsking] = useState(false)
   if (!me) return null
   const save = (mayor: boolean, mute: string[]) => void act(() => rpc('save_settings', { mayor, mute }), 'Saved')
+  const shared = checkIns.filter((c) => c.audience === 'friends').length
+  const on = sharing !== null && Date.parse(sharing) > Date.now()
   return (
     <>
       <section>
+        <Heading>Privacy</Heading>
+        <Card className="divide-y divide-line">
+          <p className="flex gap-3 p-4"><span className="text-action"><Icon name="lock" size={22} /></span><span><strong className="block">New check-ins start as Only me</strong><span className="text-small text-muted">Each time, you can choose Approved friends instead. Nothing can be shared with everyone.</span></span></p>
+          <p className="flex gap-3 p-4"><span className="text-action"><Icon name="friends" size={22} /></span><span><strong className="block">{shared ? `${shared} ${shared === 1 ? 'check-in is' : 'check-ins are'} shared with friends` : 'No check-ins are shared'}</strong><span className="text-small text-muted">Friends you approved see the place and time for 30 days.</span></span></p>
+          <p className="flex gap-3 p-4"><span className="text-action"><Icon name="recentre" size={22} /></span><span><strong className="block">{on ? 'Your location is shared with friends right now' : "Your location isn't shared"}</strong><span className="text-small text-muted">It never shows publicly. You control it in Friends.</span></span></p>
+          <p className="flex gap-3 p-4"><span className="text-action"><Icon name="star" size={22} /></span><span><strong className="block">Reviews and tips are public</strong><span className="text-small text-muted">They show your name, portrait and the day, never the time or your username.</span></span></p>
+          {(shared > 0 || on) && <div className="p-4"><Button block variant="secondary" onClick={() => setAsking(true)}>Make everything private</Button></div>}
+        </Card>
+        {asking && <Modal title="Make everything private?" body="All your past check-ins change to Only me, and your location stops being shared. Friends lose access straight away. Reviews and tips stay until you delete them." confirmLabel="Make private" onClose={() => setAsking(false)} onConfirm={() => { setAsking(false); void act(() => rpc('make_all_private'), 'Everything is private now') }} />}
+      </section>
+      <section>
         <Heading>Mayorships</Heading>
-        <Card className="overflow-hidden"><Switch label="Take part" note="If you visit a place on the most days in a month, your name and portrait show publicly as its mayor. Only check-ins you share with friends count." on={me.mayor_opt_in} onChange={() => save(!me.mayor_opt_in, me.muted)} /></Card>
+        <Card className="overflow-hidden"><Switch label="Take part" note="If you visit a place on the most days in a month, your name and portrait show publicly as its mayor. Your visits themselves aren't shown. Only check-ins you share with friends count." on={me.mayor_opt_in} onChange={() => save(!me.mayor_opt_in, me.muted)} /></Card>
       </section>
       <section>
         <Heading>Notifications</Heading>

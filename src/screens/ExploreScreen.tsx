@@ -1,7 +1,7 @@
 import { Screen } from '../components/AppShell'
 import { CollectionCard, FeatureCard, Heading, PlaceCard, PlaceRow } from '../components/cards'
 import { CategoryTile } from '../components/MapMarker'
-import { Photo } from '../components/Photo'
+import { Cover, Photo } from '../components/Photo'
 import { Button, Card, IconButton } from '../components/ui'
 import { categories, collections, placeById, places } from '../data/places'
 import type { CategoryId, Collection } from '../data/types'
@@ -17,15 +17,17 @@ export function ExploreScreen({ onCategory }: { onCategory: (c: CategoryId) => v
   const open = (id: string) => go(`place-${id}`)
   return (
     <Screen title="Explore" flush>
-      <button type="button" onClick={() => open('tractor-museum')} className="relative block h-96 overflow-hidden bg-brand text-left text-on-photo sm:rounded-b-card">
-        <Photo id="road" size="wide" eager decorative />
+      <header>
+        <div className="relative h-76 overflow-hidden bg-brand text-on-photo sm:rounded-b-card">
+        <Photo id="elevator" size="wide" eager />
         <span className="scrim absolute inset-0" />
-        <span className="absolute inset-x-4 bottom-5">
-          <span className="block text-[2.125rem] leading-[1.02] font-extrabold tracking-tight text-balance">Look for the giant weather vane</span>
-          <span className="mt-2 block max-w-sm">The Town calls it the world's largest. Under it is the Canadian Tractor Museum.</span>
-          <span className="mt-3 block text-small opacity-85">Illustrative photo by Tim Gouw</span>
-        </span>
-      </button>
+        <div className="absolute inset-x-4 bottom-4">
+          <h2 className="text-[2.125rem] leading-[1.02] font-extrabold tracking-tight text-balance">This is Westlock</h2>
+          <p className="mt-1.5">{places.length} places to see, eat, skate and wander.</p>
+        </div>
+        </div>
+        <p className="px-4 pt-2 text-small text-muted">The town's last wooden grain elevator, 2013. <a href="https://www.flickr.com/photos/wilsonhui/10119990274" target="_blank" rel="noreferrer" className="underline">Photo by Wilson Hui</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noreferrer" className="underline">CC BY 2.0</a>, cropped</p>
+      </header>
 
       {visited.length > 0 && <section><Heading>Where your friends went</Heading><div className="carousel -mx-4 px-4">{visited.map((p) => <PlaceCard key={p.id} place={p} />)}</div></section>}
 
@@ -47,6 +49,7 @@ export function ExploreScreen({ onCategory }: { onCategory: (c: CategoryId) => v
       <section><Heading>Collections</Heading><div className="carousel -mx-4 px-4">{collections.map((c) => <CollectionCard key={c.id} collection={c} />)}</div></section>
       <section><Heading>Independent shops</Heading><Card className="divide-y divide-line overflow-hidden">{pick('am-clothing', 'lous', 'butcher').map((p) => <PlaceRow key={p.id} place={p} onOpen={open} />)}</Card></section>
       <section><Heading>At the north end of 100 Avenue</Heading>{pick('whissellville').map((p) => <FeatureCard key={p.id} place={p} />)}</section>
+      <section><Heading>Look for the giant weather vane</Heading>{pick('tractor-museum').map((p) => <FeatureCard key={p.id} place={p} />)}</section>
       <section><Heading>Culture and history</Heading><Card className="divide-y divide-line overflow-hidden">{pick('pioneer-museum', 'theatre', 'art-club', 'library').map((p) => <PlaceRow key={p.id} place={p} onOpen={open} />)}</Card></section>
 
       <section>
@@ -58,7 +61,7 @@ export function ExploreScreen({ onCategory }: { onCategory: (c: CategoryId) => v
           </div>
         )}
       </section>
-      <p className="text-small text-muted">{places.length} places in the Town of Westlock so far. Photos are illustrative.</p>
+      <p className="text-small text-muted">{places.length} places in the Town of Westlock so far. Places without a licensed photo are drawn.</p>
     </Screen>
   )
 }
@@ -69,12 +72,12 @@ export function CollectionScreen({ collection }: { collection: Collection }) {
   const list = pick(...collection.placeIds)
   const been = (id: string) => checkIns.some((c) => c.placeId === id)
   const done = list.filter((p) => been(p.id)).length
-  const cover = list.find((p) => p.photo)?.photo ?? 'road'
+  const [cover] = list
   return (
     <div ref={scroller} className="h-full overflow-y-auto">
       <div className="mx-auto max-w-2xl pb-12">
         <header className="relative h-72 overflow-hidden bg-brand text-on-photo md:rounded-b-card">
-          <Photo id={cover} size="wide" eager decorative />
+          {cover && <Cover place={cover} size="wide" eager />}
           <span className="scrim absolute inset-0" />
           <IconButton icon="back" label="Back" onClick={back} className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 bg-surface/92 text-brand" />
           <div className="absolute inset-x-4 bottom-4"><h1 className="text-[2rem] leading-[1.05] font-extrabold tracking-tight">{collection.title}</h1><p className="mt-1.5">{collection.description}</p></div>
@@ -82,6 +85,7 @@ export function CollectionScreen({ collection }: { collection: Collection }) {
         <div className="flex flex-col gap-4 px-4 pt-5">
           <div>
             <p className="mb-2 font-bold">{done === list.length ? "You've been to all of them" : `${done} of ${list.length} visited`}</p>
+            {done === 0 && <p className="-mt-1 mb-2 text-small text-muted">Check in at any of these to start. All of them earns 25 points.</p>}
             <div className="flex gap-1.5" aria-hidden="true">{list.map((p) => <span key={p.id} className={`h-2.5 flex-1 rounded-full ${been(p.id) ? 'bg-accent' : 'bg-line'}`} />)}</div>
           </div>
           {list.map((p) => <FeatureCard key={p.id} place={p} />)}

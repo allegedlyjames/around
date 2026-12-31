@@ -4,7 +4,8 @@ import { rpc } from '../api'
 import { Screen } from '../components/AppShell'
 import { ActivityCard, Blank, Heading, nameOf, SignInCard } from '../components/cards'
 import { Icon } from '../components/Icons'
-import { Avatar, Button, IconButton, Modal, Segmented, Sheet } from '../components/ui'
+import { Spot } from '../components/PlaceArt'
+import { Avatar, Button, Card, IconButton, Modal, Segmented, Sheet } from '../components/ui'
 import { placeById } from '../data/places'
 import type { CheckIn, Person } from '../data/types'
 import { back, go, useScrollMemory } from '../router'
@@ -56,26 +57,26 @@ export function FriendsScreen({ view }: { view: 'friends' | 'activity' }) {
           {friends.length ? (
             <section>
               <Heading>Your people</Heading>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <Card className="divide-y divide-line overflow-hidden">
                 {friends.map((f) => {
                   const last = feed.find((c) => c.personId === f.id)
                   return (
-                    <button key={f.id} type="button" onClick={() => go(`friend-${f.id}`)} className="flex flex-col items-center rounded-card border border-line bg-surface p-4 text-center">
-                      <Avatar person={f} size={84} ring={false} />
-                      <span className="mt-2 text-title font-bold">{nameOf(f)}</span>
-                      <span className="text-small text-muted">{last ? `${placeById(last.placeId)?.name ?? ''}, ${timeAgo(last.at)}` : 'No shared check-ins yet'}</span>
+                    <button key={f.id} type="button" onClick={() => go(`friend-${f.id}`)} className="flex min-h-18 w-full items-center gap-3 px-3.5 py-2.5 text-left active:bg-canvas">
+                      <Avatar person={f} size={52} ring={false} />
+                      <span className="min-w-0 flex-1"><span className="block truncate text-[1.0625rem] font-bold">{nameOf(f)}</span><span className="block text-small text-muted">{last ? `${placeById(last.placeId)?.name ?? ''}, ${timeAgo(last.at)}` : 'Nothing shared in the last 30 days'}</span></span>
+                      <Icon name="chevron" size={18} />
                     </button>
                   )
                 })}
-              </div>
+              </Card>
             </section>
-          ) : <Blank art={<CircleArt size="10rem" />} title="No friends yet" body="Find your people and start exploring. Ask a friend for their username, then add them below." />}
+          ) : <Blank art={<Spot art="highfive" />} title="No friends yet" body="Ask someone you know for their username, then add them below. Only friends you approve can see what you share." />}
           <AddFriend />
           <ShareLocation />
         </>
       ) : feed.length ? (
         <div className="flex flex-col gap-4">{feed.map((c) => <ActivityCard key={c.id} item={c} {...(c.personId === me.id ? { onRemove: () => setRemoving(c) } : {})} />)}</div>
-      ) : <Blank art={<CircleArt size="10rem" />} title="Your story starts here" body="Check-ins from you and your friends will show up in this feed." action="Check in" onAction={() => go('check-in')} />}
+      ) : <Blank art={<Spot art="signpost" />} title="Your story starts here" body={friends.length ? "Nothing shared yet. Your own check-ins show here, and your friends' once they share one." : 'Your check-ins show here, only to you unless you share them. Add a friend to see theirs too.'} action="Check in" onAction={() => go('check-in')} />}
       {removing && <Modal title="Remove this check-in?" body="It disappears from your activity, your friends' feeds and your passport. Badges and points you earned stay." confirmLabel="Remove" onClose={() => setRemoving(null)} onConfirm={() => { void removeCheckIn(removing); setRemoving(null) }} />}
     </Screen>
   )

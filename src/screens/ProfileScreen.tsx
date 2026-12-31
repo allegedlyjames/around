@@ -4,7 +4,7 @@ import { removeAllPhotos, rpc } from '../api'
 import { Screen } from '../components/AppShell'
 import { BadgeArt } from '../components/BadgeArt'
 import { Mark } from '../components/Brand'
-import { ActivityCard, CollectionCard, Heading, nameOf, PlaceCard, SignInCard } from '../components/cards'
+import { ActivityCard, BlankRow, CollectionCard, Heading, nameOf, PlaceCard, SignInCard } from '../components/cards'
 import { Icon } from '../components/Icons'
 import { Photo } from '../components/Photo'
 import { Stamp } from '../components/Stamp'
@@ -106,7 +106,7 @@ export function ProfileScreen() {
       </section>
 
       {kept.length > 0 && <section><Heading>Saved places</Heading><div className="carousel -mx-4 px-4">{kept.map((p) => <PlaceCard key={p.id} place={p} />)}</div></section>}
-      {started.length > 0 && <section><Heading>Collections you've started</Heading><div className="carousel -mx-4 px-4">{started.map((c) => <CollectionCard key={c.id} collection={c} />)}</div></section>}
+      <section><Heading>Collections you've started</Heading>{started.length ? <div className="carousel -mx-4 px-4">{started.map((c) => <CollectionCard key={c.id} collection={c} />)}</div> : <BlankRow art="jar" title="None started" body="A collection is a short list of places that go together. Finish one for 25 points." action="Browse collections" onAction={() => go('explore')} />}</section>
 
       {blocked.length > 0 && <section><Heading>Blocked people</Heading><Card className="divide-y divide-line">{blocked.map((p) => <div key={p.id} className="flex min-h-14 items-center justify-between gap-3 px-4"><span className="font-semibold">{nameOf(p)}</span><button type="button" onClick={() => void act(() => rpc('set_blocked', { person: p.id, block: false }), `${nameOf(p)} unblocked`)} className="min-h-11 font-semibold text-action">Unblock</button></div>)}</Card></section>}
 

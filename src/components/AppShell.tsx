@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { go, useScrollMemory } from '../router'
 import type { Route, Screen as ScreenName } from '../router'
+import { accountsReady } from '../api'
 import { useApp } from '../state'
 import { Mark } from './Brand'
 import { Icon } from './Icons'
@@ -18,13 +19,13 @@ const items: { route: ScreenName; label: string; icon: IconName | null }[] = [
 const parent: Partial<Record<Route['screen'], ScreenName>> = { activity: 'friends', friend: 'friends', notifications: 'friends', moderation: 'profile', passport: 'profile', 'sign-in': 'profile', 'sign-up': 'profile', forgot: 'profile', privacy: 'profile', terms: 'profile', help: 'profile', collection: 'explore' }
 
 export function AppShell({ route, children }: { route: Route; children: ReactNode }) {
-  const { unread, incoming } = useApp()
+  const { me, unread, incoming } = useApp()
   const waiting = unread > 0 || incoming.length > 0
   const current = parent[route.screen] ?? route.screen
   return (
     <div className="flex h-dvh flex-col bg-canvas md:flex-row-reverse">
       <main className="relative min-h-0 min-w-0 flex-1">{children}</main>
-      {route.screen !== 'place' && <nav aria-label="Main" className="relative z-20 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:w-24 md:border-t-0 md:border-r md:pt-4">
+      {route.screen !== 'place' && (me || !accountsReady) && <nav aria-label="Main" className="main-nav relative z-20 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:w-24 md:border-t-0 md:border-r md:pt-4">
         <ul className="mx-auto grid max-w-xl grid-cols-6 md:grid-cols-1 md:gap-2">
           {items.map((it) => {
             const on = it.route === current

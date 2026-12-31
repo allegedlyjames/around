@@ -4,12 +4,12 @@ import { Screen } from '../components/AppShell'
 import { Blank, nameOf, SignInCard } from '../components/cards'
 import { Icon } from '../components/Icons'
 import type { IconName } from '../components/Icons'
+import { Spot } from '../components/PlaceArt'
 import { Avatar, Card, IconButton } from '../components/ui'
 import { placeById } from '../data/places'
 import { back, go } from '../router'
 import { timeAgo, useApp } from '../state'
 import type { Notice, NoticeKind } from '../state'
-import { CircleArt } from './Welcome'
 
 const look: Record<NoticeKind, { icon: IconName; text: (who: string, place: string) => string; to: (n: Notice) => void }> = {
   request: { icon: 'friends', text: (w) => `${w} wants to be friends`, to: () => go('friends') },
@@ -40,7 +40,7 @@ export function NotificationsScreen() {
             )
           })}
         </Card>
-      ) : <Blank art={<CircleArt size="10rem" />} title="All quiet" body="Friend requests, likes and comments will show up here." />}
+      ) : <Blank art={<Spot art="moons" />} title="All quiet" body="Friend requests, likes and comments will show up here." />}
     </Screen>
   )
 }

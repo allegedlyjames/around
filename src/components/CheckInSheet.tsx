@@ -15,7 +15,7 @@ const MAX = 140
 export function CheckInSheet({ place, onClose }: { place: Place; onClose: () => void }) {
   const app = useApp()
   const [caption, setCaption] = useState('')
-  const [audience, setAudience] = useState<Audience>(app.friends.length ? 'friends' : 'private')
+  const [audience, setAudience] = useState<Audience>('private')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
@@ -34,30 +34,31 @@ export function CheckInSheet({ place, onClose }: { place: Place; onClose: () => 
   }
 
   if (won) {
-    const [badge] = won.badges
+    const isNew = app.checkIns.filter((c) => c.placeId === place.id).length === 1
     return (
-      <Sheet title={badge ? 'New badge' : `You're at ${place.name}`} onClose={onClose}>
-        {badge ? (
-          <div className="flex flex-col items-center text-center">
-            <span className="badge-pop"><BadgeArt badge={badge} size={190} /></span>
-            <p className="mt-3 text-display font-extrabold">{badge.name}</p>
-            <p className="mt-1 text-muted">{badge.description}</p>
-            {won.badges.length > 1 && <p className="mt-3 font-semibold">And {won.badges.length - 1} more in your collection</p>}
-          </div>
-        ) : (
-          <div className="grid place-items-center py-2 text-brand">
-            <svg width="132" height="132" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-              <circle cx="24" cy="24" r="17" stroke="var(--role-line)" strokeWidth="5" />
-              <circle className="ring-close" cx="24" cy="24" r="17" stroke="var(--role-accent)" strokeWidth="5" pathLength="100" strokeDasharray="100" transform="rotate(-45 24 24)" />
-              <circle className="dot-land" cx="36" cy="12" r="5.5" fill="var(--role-highlight)" stroke="var(--role-surface)" strokeWidth="1.5" />
-              <path d="m17.5 24.5 4.5 4.5 8.5-9.5" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
+      <Sheet title="You're checked in" onClose={onClose}>
+        <div className="flex flex-col items-center text-center">
+          <svg width="104" height="104" viewBox="0 0 48 48" fill="none" aria-hidden="true" className="text-brand">
+            <circle cx="24" cy="24" r="17" stroke="var(--role-line)" strokeWidth="5" />
+            <circle className="ring-close" cx="24" cy="24" r="17" stroke="var(--role-accent)" strokeWidth="5" pathLength="100" strokeDasharray="100" transform="rotate(-45 24 24)" />
+            <circle className="dot-land" cx="36" cy="12" r="5.5" fill="var(--role-highlight)" stroke="var(--role-surface)" strokeWidth="1.5" />
+            <path d="m17.5 24.5 4.5 4.5 8.5-9.5" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <p role="status" className="mt-2 text-title font-bold text-balance">{place.name}<span className="block text-body font-normal text-muted">{isNew ? 'Your first time here. A new stamp is in your passport.' : 'Good to see you back.'}</span></p>
+          <p className="mt-2 flex items-center gap-1.5 text-small text-muted"><Icon name={audience === 'private' ? 'lock' : 'friends'} size={16} />{audience === 'private' ? 'Only you can see it' : 'Your approved friends can see it'}</p>
+        </div>
+        <div className="flex items-center justify-between rounded-control bg-canvas px-4 py-3"><span className="font-semibold">{won.points ? `+${won.points} points` : 'No points this time'}</span><span className="text-small text-muted">{won.points ? `${app.points} in total` : 'Points come once a day per place'}</span></div>
+        {won.badges.length > 0 && (
+          <section aria-label="New badges">
+            <h3 className="mb-2 font-bold">{won.badges.length === 1 ? 'New badge' : `${won.badges.length} new badges`}</h3>
+            <ul className={won.badges.length === 1 ? '' : 'carousel -mx-5 px-5 py-1'}>
+              {won.badges.map((b) => <li key={b.id} className={won.badges.length === 1 ? 'flex items-center gap-4' : 'w-32 text-center'}><span className="badge-pop inline-block"><BadgeArt badge={b} size={112} /></span><span className="block"><span className="block font-bold">{b.name}</span><span className="block text-small text-muted">{b.description}</span></span></li>)}
+            </ul>
+          </section>
         )}
-        <p role="status" className="text-center text-muted">Checked in at {place.name}{won.points ? <>. <strong className="text-text">+{won.points} points</strong></> : ''}. {audience === 'friends' ? 'Your friends can see it.' : 'Only you can see it.'}</p>
         <div className="grid grid-cols-2 gap-3">
-          <Button variant="secondary" onClick={onClose}>Done</Button>
-          <Button onClick={() => { onClose(); go(badge ? 'badges' : 'passport') }}>{badge ? 'See badges' : 'See passport'}</Button>
+          <Button variant="secondary" onClick={() => { onClose(); go(won.badges.length ? 'badges' : 'passport') }}>{won.badges.length ? 'See badges' : 'See passport'}</Button>
+          <Button onClick={onClose}>Done</Button>
         </div>
       </Sheet>
     )
@@ -86,7 +87,7 @@ export function CheckInSheet({ place, onClose }: { place: Place; onClose: () => 
       </div>
       {preview ? (
         <div className="relative overflow-hidden rounded-card">
-          <img src={preview} alt="The photo you picked" className="max-h-56 w-full object-cover" />
+          <img src={preview} alt="The photo you picked" className="max-h-36 w-full object-cover" />
           <button type="button" onClick={() => setPhoto(null)} className="absolute top-2 right-2 min-h-11 rounded-control bg-surface px-3 text-small font-semibold shadow-float">Remove photo</button>
         </div>
       ) : (
@@ -97,8 +98,9 @@ export function CheckInSheet({ place, onClose }: { place: Place; onClose: () => 
       )}
       <div>
         <p className="mb-1.5 font-semibold">Who can see this?</p>
-        <Segmented label="Who can see this?" value={audience} onChange={setAudience} options={[{ value: 'friends', label: 'Friends' }, { value: 'private', label: 'Only me' }]} />
-        <p className="mt-2 text-small text-muted">Check in while you're there. Your phone's location isn't sent, and hidden location details are removed from photos.</p>
+        <Segmented label="Who can see this?" value={audience} onChange={setAudience} options={[{ value: 'private', label: 'Only me' }, { value: 'friends', label: 'Approved friends' }]} />
+        <p className="mt-2 text-small font-semibold">{audience === 'private' ? 'Nobody else will see this check-in.' : app.friends.length ? `Your ${app.friends.length === 1 ? '1 approved friend' : `${app.friends.length} approved friends`} will see where and when. So will friends you approve in the next 30 days.` : "You haven't approved any friends yet, so nobody sees this for now. Friends you approve in the next 30 days will."}</p>
+        <p className="mt-1 text-small text-muted">Check in while you're there. Your phone's location isn't sent, and hidden location details are removed from photos.</p>
       </div>
       {problem && <p role="alert" className="rounded-control bg-canvas p-3 font-semibold text-danger">{problem}</p>}
       <Button block disabled={busy} onClick={() => void send()}>{busy ? 'Checking in…' : 'Check in'}</Button>

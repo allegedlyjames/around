@@ -44,6 +44,13 @@
     text-shadow: var(--glow-on-brand);
   }
 
+  /* With the keyboard up there is no room for the bottom bar. */
+  @media (max-height: 460px) and (max-width: 767px) {
+    main:has(input:focus, textarea:focus) ~ .main-nav {
+      display: none;
+    }
+  }
+
   .no-scrollbar {
     scrollbar-width: none;
   }
@@ -62,11 +69,12 @@
     background: rgb(16 27 44 / 0.5);
   }
   .dialog-sheet {
-    inset: auto 0 0;
+    inset: auto 0 var(--keyboard, 0px);
     margin: 0 auto;
+    overscroll-behavior: contain;
     width: 100%;
     max-width: 34rem;
-    max-height: 88dvh;
+    max-height: calc(88dvh - var(--keyboard, 0px));
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     animation: rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
@@ -130,6 +138,9 @@
   .marker-pop {
     animation: marker-pop 260ms cubic-bezier(0.2, 1.5, 0.4, 1);
   }
+  .marker-halo {
+    animation: halo 1.6s ease-out infinite;
+  }
   .toast {
     animation: rise 220ms ease-out;
   }
@@ -157,6 +168,10 @@
 }
 @keyframes marker-pop {
   from { transform: scale(0.8); }
+}
+@keyframes halo {
+  from { opacity: 0.55; transform: scale(0.5); }
+  to { opacity: 0; transform: scale(1.5); }
 }
 @keyframes appear {
   from { opacity: 0; transform: scale(0.96); }

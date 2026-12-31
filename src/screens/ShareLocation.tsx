@@ -32,7 +32,7 @@ export function ShareLocation() {
     <section className="rounded-card border border-line bg-surface p-4">
       <div className="flex gap-3">
         <span className="text-action"><Icon name={on ? 'recentre' : 'lock'} size={24} /></span>
-        <p className="text-small text-muted"><strong className="block text-body text-text">{on ? `Sharing until ${new Date(sharing).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : "Your location isn't shared"}</strong>{on ? 'All your friends can see roughly where you were when you shared. It stops by itself.' : 'Friends only see check-ins you mark Friends. You can share where you are for a while if you want to.'}</p>
+        <p className="text-small text-muted"><strong className="block text-body text-text">{on ? `Sharing until ${new Date(sharing).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : "Your location isn't shared"}</strong>{on ? 'All your friends can see roughly where you were when you shared. It stops by itself.' : 'Friends only see check-ins you share with Approved friends. You can share where you are for a while if you want to.'}</p>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
         {on && <Button variant="danger" onClick={() => void act(() => rpc('stop_sharing'), 'You stopped sharing')}>Stop sharing</Button>}

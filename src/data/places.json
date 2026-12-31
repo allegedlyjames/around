@@ -13,7 +13,6 @@
   "status": "official",
   "source": "https://kerriscafeandbakery.com",
   "checked": "2026-12-31",
-  "photo": "latte",
   "phone": "780-349-6349",
   "website": "https://kerriscafeandbakery.com",
   "hours": [
@@ -35,8 +34,7 @@
   "pin": "approximate",
   "status": "official",
   "source": "https://www.westlock.ca/business-development/shop-local/bloom-bake-shop/",
-  "checked": "2026-12-31",
-  "photo": "bakery"
+  "checked": "2026-12-31"
  },
  {
   "id": "basiles",
@@ -96,8 +94,7 @@
   "pin": "approximate",
   "status": "local",
   "source": "https://www.restaurantji.com/ab/westlock/",
-  "checked": "2026-12-31",
-  "photo": "noodles"
+  "checked": "2026-12-31"
  },
  {
   "id": "boston-pizza",
@@ -173,8 +170,7 @@
   "pin": "exact",
   "status": "mapped",
   "source": "https://www.openstreetmap.org/way/444066697",
-  "checked": "2026-12-31",
-  "photo": "crates"
+  "checked": "2026-12-31"
  },
  {
   "id": "independent",
@@ -190,7 +186,6 @@
   "status": "mapped",
   "source": "https://www.openstreetmap.org/way/541437640",
   "checked": "2026-12-31",
-  "photo": "produce",
   "phone": "780-349-7040"
  },
  {
@@ -307,8 +302,7 @@
   "pin": "exact",
   "status": "official",
   "source": "https://www.westlock.ca/visit-explore/parks-open-spaces/",
-  "checked": "2026-12-31",
-  "photo": "berries"
+  "checked": "2026-12-31"
  },
  {
   "id": "southview",
@@ -353,8 +347,7 @@
   "pin": "exact",
   "status": "official",
   "source": "https://www.westlock.ca/visit-explore/parks-open-spaces/",
-  "checked": "2026-12-31",
-  "photo": "boardwalk"
+  "checked": "2026-12-31"
  },
  {
   "id": "polymanth",
@@ -416,7 +409,6 @@
   "status": "official",
   "source": "https://www.westlock.ca/visit-explore/sports-facilities/",
   "checked": "2026-12-31",
-  "photo": "skates",
   "phone": "780-349-6654",
   "website": "https://www.westlock.ca/visit-explore/sports-facilities/",
   "hours": [

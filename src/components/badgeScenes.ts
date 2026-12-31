@@ -18,6 +18,9 @@ const heart = 'M60 84C38 68 33 58 33 48a14 14 0 0 1 27-6 14 14 0 0 1 27 6c0 10-5
 const flake = l('M60 60V28m0 10-7-7m7 7 7-7', white, 4)
 const pine = (x: number, y: number, s: number, f: string) => g(`translate(${x} ${y}) scale(${s})`, p('M0-34 11-16H6L14-2h-28l8-14h-5z', f) + r(-2, -2, 4, 7, '#6b4528'))
 
+/** Just the object from a badge picture, without its background or ground, for use in other drawings. */
+export const object = (name: string) => (drawn[name] ?? '').replace(/^<rect[^>]*\/><circle[^>]*\/>/, '').replace(/<rect x="0"[^>]*\/>|<path d="M0 [^>]*\/>/g, '')
+
 export const drawn: Record<string, string> = {
   // Milestones
   boots: b('#cfe6b8', '#e4f2d3') + g('rotate(14 42 62)', e(42, 48, 10, 15, navy) + e(42, 74, 8, 8, navy) + l('M36 44h12M36 52h12', '#cfe6b8', 2.5)) + g('translate(36 6) rotate(14 42 50)', e(42, 38, 10, 15, green) + e(42, 64, 8, 8, green) + l('M36 34h12M36 42h12', '#cfe6b8', 2.5)),

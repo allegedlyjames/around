@@ -1,6 +1,6 @@
 export type CategoryId = 'food' | 'outdoors' | 'shopping' | 'recreation' | 'culture' | 'stay'
 
-export type PhotoId = 'latte' | 'bakery' | 'forest' | 'skates' | 'gallery' | 'ramen' | 'noodles' | 'crates' | 'produce' | 'berries' | 'boardwalk' | 'road'
+export type PhotoId = 'latte' | 'bakery' | 'forest' | 'skates' | 'gallery' | 'ramen' | 'noodles' | 'crates' | 'produce' | 'berries' | 'boardwalk' | 'road' | 'elevator'
 
 export interface Place {
   id: string
@@ -18,8 +18,8 @@ export interface Place {
   status: 'official' | 'mapped' | 'listed' | 'local'
   source: string
   checked: string
-  /** Illustrative only. Never a photo of this place. */
-  photo?: PhotoId
+  /** Only a real, licensed photo of this place, saved as public/places/<id>-480.webp and -960.webp. */
+  photo?: { by: string; licence: string; source: string }
   phone?: string
   website?: string
   hours?: string[]

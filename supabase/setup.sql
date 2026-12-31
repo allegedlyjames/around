@@ -434,12 +434,12 @@ begin
   end if;
 end $$;
 
-create or replace function public.check_in(place text, audience text, caption text, photo text default null) returns jsonb language plpgsql security definer set search_path = '' as $$
+create or replace function public.check_in(place text, audience text default 'private', caption text default '', photo text default null) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare me uuid := private.me(); rule text; pts int := 0; won jsonb;
 begin
   perform pg_advisory_xact_lock(hashtextextended(me::text, 0));
   if not exists (select 1 from public.profiles where id = me and username is not null) then raise exception 'Finish your profile first.' using errcode = 'P0001'; end if;
-  if audience not in ('friends', 'private') then raise exception 'Choose who can see this.' using errcode = 'P0001'; end if;
+  if audience is null or audience not in ('friends', 'private') then raise exception 'Choose who can see this.' using errcode = 'P0001'; end if;
   if char_length(trim(caption)) > 140 then raise exception 'Keep it to 140 characters.' using errcode = 'P0001'; end if;
   if photo is not null and photo !~ ('^' || me || '/[0-9a-f-]{36}\.jpg$') then raise exception 'That photo could not be used.' using errcode = 'P0001'; end if;
   if not exists (select 1 from public.places p where p.id = place and p.check_ins_allowed) then raise exception 'You can''t check in here.' using errcode = 'P0001'; end if;
@@ -468,6 +468,15 @@ declare at_place text;
 begin
   delete from public.checkins where id = check_in and user_id = private.me() returning place_id into at_place;
   if at_place is not null then perform private.elect(at_place); end if;
+end $$;
+
+/** Takes back everything shared so far: past check-ins become Only me, and a shared location stops. */
+create or replace function public.make_all_private() returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := private.me(); p text;
+begin
+  update public.checkins set audience = 'private' where user_id = me and audience <> 'private';
+  delete from private.location_shares where user_id = me;
+  for p in select place_id from public.mayorships where user_id = me and ended_at is null loop perform private.elect(p); end loop;
 end $$;
 
 -- Reviews and tips: you have to have been there. ------------------------------------------------
@@ -521,12 +530,17 @@ begin
   end if;
 end $$;
 
+/** Other people get the day something was written, never the time, so a review can't show when someone was there. */
+create or replace function private.day_only(at timestamptz, author uuid) returns timestamptz language sql stable set search_path = '' as $$
+  select case when author is not distinct from auth.uid() then at else date_trunc('day', at, 'America/Edmonton') + interval '12 hours' end;
+$$;
+
 /** Public page for one place. Visitors may read it. People who blocked each other don't see each other's words. */
 create or replace function public.place_page(place text) returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
-    'reviews', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'mine', r.user_id is not distinct from auth.uid(), 'by', private.card(r.user_id) - 'username' - 'bio' - 'id', 'stars', r.stars, 'text', r.body, 'at', r.created_at) order by r.created_at desc), '[]') from (select * from public.reviews where place_id = place and not hidden and (auth.uid() is null or not private.is_blocked(auth.uid(), user_id)) order by created_at desc limit 100) r),
-    'tips', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'mine', t.user_id is not distinct from auth.uid(), 'by', private.card(t.user_id) - 'username' - 'bio' - 'id', 'text', t.body, 'at', t.created_at, 'helpful', (select count(*) from public.helpful_votes h where h.tip_id = t.id), 'voted', exists (select 1 from public.helpful_votes h where h.tip_id = t.id and h.user_id = auth.uid())) order by (select count(*) from public.helpful_votes h where h.tip_id = t.id) desc, t.created_at desc), '[]') from (select * from public.tips where place_id = place and not hidden and (auth.uid() is null or not private.is_blocked(auth.uid(), user_id)) order by created_at desc limit 100) t),
-    'mayor', (select jsonb_build_object('mine', m.user_id is not distinct from auth.uid(), 'by', private.card(m.user_id) - 'username' - 'bio' - 'id', 'days', m.days, 'since', m.since) from public.mayorships m join public.profiles p on p.id = m.user_id where m.place_id = place and m.ended_at is null and p.mayor_opt_in and (auth.uid() is null or not private.is_blocked(auth.uid(), m.user_id))),
+    'reviews', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'mine', r.user_id is not distinct from auth.uid(), 'by', private.card(r.user_id) - 'username' - 'bio' - 'id', 'stars', r.stars, 'text', r.body, 'at', private.day_only(r.created_at, r.user_id)) order by r.created_at desc), '[]') from (select * from public.reviews where place_id = place and not hidden and (auth.uid() is null or not private.is_blocked(auth.uid(), user_id)) order by created_at desc limit 100) r),
+    'tips', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'mine', t.user_id is not distinct from auth.uid(), 'by', private.card(t.user_id) - 'username' - 'bio' - 'id', 'text', t.body, 'at', private.day_only(t.created_at, t.user_id), 'helpful', (select count(*) from public.helpful_votes h where h.tip_id = t.id), 'voted', exists (select 1 from public.helpful_votes h where h.tip_id = t.id and h.user_id = auth.uid())) order by (select count(*) from public.helpful_votes h where h.tip_id = t.id) desc, t.created_at desc), '[]') from (select * from public.tips where place_id = place and not hidden and (auth.uid() is null or not private.is_blocked(auth.uid(), user_id)) order by created_at desc limit 100) t),
+    'mayor', (select jsonb_build_object('mine', m.user_id is not distinct from auth.uid(), 'by', private.card(m.user_id) - 'username' - 'bio' - 'id', 'days', case when m.user_id = auth.uid() then m.days end) from public.mayorships m join public.profiles p on p.id = m.user_id where m.place_id = place and m.ended_at is null and p.mayor_opt_in and (auth.uid() is null or not private.is_blocked(auth.uid(), m.user_id))),
     'been', auth.uid() is not null and private.been(auth.uid(), place),
     'my_days', (select count(distinct (c.created_at at time zone 'America/Edmonton')::date) from public.checkins c where c.place_id = place and c.user_id = auth.uid() and c.audience = 'friends' and c.created_at > now() - interval '30 days'));
 $$;
@@ -736,7 +750,7 @@ $$;
 -- Only signed-in people may call these, and nobody may call the helpers directly.
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig, n.nspname, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'private' or (n.nspname = 'public' and p.proname in ('my_state','save_profile','finish_onboarding','set_saved','check_in','delete_check_in','badge_progress','send_friend_request','answer_friend_request','remove_friend','set_blocked','report_person','export_my_data','delete_my_account','save_review','delete_review','add_tip','delete_tip','set_helpful','place_page','ratings','set_liked','add_comment','delete_comment','mark_read','save_settings','share_location','stop_sharing','suggest_correction','report_content','mod_queue','mod_resolve')) loop
+    where n.nspname = 'private' or (n.nspname = 'public' and p.proname in ('my_state','save_profile','finish_onboarding','set_saved','check_in','delete_check_in','badge_progress','send_friend_request','answer_friend_request','remove_friend','set_blocked','report_person','export_my_data','delete_my_account','make_all_private','save_review','delete_review','add_tip','delete_tip','set_helpful','place_page','ratings','set_liked','add_comment','delete_comment','mark_read','save_settings','share_location','stop_sharing','suggest_correction','report_content','mod_queue','mod_resolve')) loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.nspname = 'public' then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;

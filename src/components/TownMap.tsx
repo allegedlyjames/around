@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent, WheelEvent } from 'react'
 import map from '../data/westlock-map.json'
 import type { Person, Place } from '../data/types'
-import { MapMarker } from './MapMarker'
+import { categoryColour, MapMarker } from './MapMarker'
 import { timeAgo } from '../state'
 import { Avatar, AvatarStack, IconButton } from './ui'
 
@@ -49,25 +49,44 @@ export function TownArt() {
 const Town = ({ scale }: { scale: number }) => <svg width={BOX.w * scale} height={BOX.h * scale} className="block" aria-hidden="true"><use href="#town" width={BOX.w * scale} height={BOX.h * scale} /></svg>
 
 interface Group { key: string; x: number; y: number; places: Place[] }
+const MAX = 1.6
+const APART = 58
 
-/* Markers that would overlap become one numbered cluster. */
-function cluster(places: Place[], scale: number, keepApart: string | null): Group[] {
-  const groups: Group[] = []
-  for (const p of places) {
-    const near = p.id === keepApart ? undefined : groups.find((g) => g.key !== keepApart && Math.hypot((g.x - p.x) * scale, (g.y - p.y) * scale) < 46)
-    if (near) {
-      near.places.push(p)
-      near.x = near.places.reduce((n, q) => n + q.x, 0) / near.places.length
-      near.y = near.places.reduce((n, q) => n + q.y, 0) / near.places.length
-    } else groups.push({ key: p.id, x: p.x, y: p.y, places: [p] })
+/* Merges the closest pair again and again until every marker has room for a thumb. The chosen place always stands alone. */
+function cluster(places: Place[], scale: number, alone: string | null): Group[] {
+  const groups: Group[] = places.map((p) => ({ key: p.id, x: p.x, y: p.y, places: [p] }))
+  for (;;) {
+    let best: [number, number] | null = null
+    let near = APART / scale
+    for (let i = 0; i < groups.length; i += 1) for (let j = i + 1; j < groups.length; j += 1) {
+      const a = groups[i]!
+      const b = groups[j]!
+      if (a.key === alone || b.key === alone) continue
+      const d = Math.hypot(a.x - b.x, a.y - b.y)
+      if (d < near) { near = d; best = [i, j] }
+    }
+    if (!best) return groups
+    const a = groups[best[0]]!
+    const b = groups[best[1]]!
+    const all = [...a.places, ...b.places]
+    groups[best[0]] = { key: all.map((p) => p.id).join('+'), x: all.reduce((n, p) => n + p.x, 0) / all.length, y: all.reduce((n, p) => n + p.y, 0) / all.length, places: all }
+    groups.splice(best[1], 1)
   }
-  return groups
 }
+
+/** The ring around a cluster shows what kinds of place are inside it. */
+function ring(places: Place[]) {
+  const order = [...places].sort((a, b) => a.category.localeCompare(b.category))
+  return `conic-gradient(${order.map((p, i) => `${categoryColour(p.category)} ${(i / order.length) * 360}deg ${((i + 1) / order.length) * 360}deg`).join(', ')})`
+}
+
+type Rect = [number, number, number, number]
+const hit = (a: Rect, b: Rect) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 
 export function TownMap({ places, peopleAt, selected, onSelect, bottomInset, here, onLocate, sharing }: { sharing: { who: Person; at: string; x: number; y: number }[]; places: Place[]; peopleAt: (id: string) => Person[]; selected: string | null; onSelect: (id: string | null) => void; bottomInset: number; here: { x: number; y: number } | null; onLocate: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 390, h: 500 })
-  const [view, setView] = useState<View>(() => { const p = places.find((q) => q.id === selected); return p ? { x: p.x, y: p.y, z: 0.5 } : HOME })
+  const [view, setView] = useState<View>(() => { const p = places.find((q) => q.id === selected); return p ? { x: p.x, y: p.y, z: 0.7 } : HOME })
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const moved = useRef(false)
   const frame = useRef(0)
@@ -104,8 +123,44 @@ export function TownMap({ places, peopleAt, selected, onSelect, bottomInset, her
   const cy = Math.max(120, (size.h - bottomInset) / 2 + 20)
   const screen = (x: number, y: number) => ({ left: (x - view.x) * scale + cx, top: (y - view.y) * scale + cy })
   const origin = screen(BOX.x, BOX.y)
-  const groups = useMemo(() => cluster(places, scale, selected), [places, scale, selected])
-  const labels = useMemo(() => (scale < 0.3 ? [] : (map.labels as [string, number, number, number][]).filter(([, x, y]) => { const p = screen(x, y); return p.left > -40 && p.left < size.w + 40 && p.top > 0 && p.top < size.h })), [view, size]) // eslint-disable-line
+  /* Regrouping in small steps keeps markers steady while you pinch. */
+  const step = Math.exp(Math.round(Math.log(scale) / 0.08) * 0.08)
+  const [fanned, setFanned] = useState<string | null>(null)
+  const groups = useMemo(() => cluster(places, step, selected), [places, step, selected])
+
+  /* Names appear only where they don't cover a marker or another name. */
+  const taken: Rect[] = groups.map((g) => { const p = screen(g.x, g.y); return [p.left - 24, p.top - 50, p.left + 24, p.top + 2] })
+  const named = new Set<string>()
+  if (scale > 0.36) {
+    for (const g of [...groups].sort((a, b) => Number(peopleAt(b.places[0]!.id).length > 0) - Number(peopleAt(a.places[0]!.id).length > 0))) {
+      const [p] = g.places
+      if (g.places.length > 1 || !p || p.id === selected) continue
+      const at = screen(g.x, g.y)
+      const w = Math.min(112, p.name.length * 7 + 8)
+      const lines = Math.ceil((p.name.length * 7) / 104)
+      const r: Rect = [at.left - w / 2, at.top + 3, at.left + w / 2, at.top + 6 + lines * 17]
+      if (taken.some((t) => hit(t, r))) continue
+      taken.push(r)
+      named.add(p.id)
+    }
+  }
+  const labels = scale < 0.3 ? [] : (map.labels as [string, number, number, number][]).filter(([name, x, y, deg]) => {
+    const p = screen(x, y)
+    if (p.left < -40 || p.left > size.w + 40 || p.top < 0 || p.top > size.h) return false
+    const long = name.length * 3.4
+    const up = Math.abs(Math.sin((deg * Math.PI) / 180))
+    const r: Rect = [p.left - long * (1 - up) - 6, p.top - long * up - 6, p.left + long * (1 - up) + 6, p.top + long * up + 6]
+    if (taken.some((t) => hit(t, r))) return false
+    taken.push(r)
+    return true
+  })
+  const openCluster = (g: Group) => {
+    const wide = Math.max(...g.places.map((p) => Math.abs(p.x - g.x)), 1)
+    const tall = Math.max(...g.places.map((p) => Math.abs(p.y - g.y)), 1)
+    const fit = Math.min((size.w / 2 - 60) / wide, ((size.h - bottomInset) / 2 - 80) / tall, MAX)
+    if (view.z > MAX * 0.94) setFanned(fanned === g.key ? null : g.key)
+    else glide({ x: g.x, y: g.y, z: Math.max(fit, Math.min(MAX, view.z * 1.6)) })
+  }
 
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const all = pointers.current
@@ -135,7 +190,7 @@ export function TownMap({ places, peopleAt, selected, onSelect, bottomInset, her
         onPointerMove={move}
         onPointerUp={(e: PointerEvent<HTMLDivElement>) => {
           pointers.current.delete(e.pointerId)
-          if (!moved.current) onSelect(null)
+          if (!moved.current) { onSelect(null); setFanned(null) }
         }}
         onPointerCancel={(e: PointerEvent<HTMLDivElement>) => { pointers.current.delete(e.pointerId) }}
         onWheel={(e: WheelEvent) => setView((v) => settle({ ...v, z: v.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12) }))}
@@ -148,29 +203,35 @@ export function TownMap({ places, peopleAt, selected, onSelect, bottomInset, her
 
       {sharing.map((s) => <span key={s.who.id} role="img" aria-label={`${s.who.name ?? 'A friend'} shared their location, ${timeAgo(s.at)}`} className="pointer-events-none absolute z-3 flex -translate-1/2 flex-col items-center" style={screen(s.x, s.y)}><span className="rounded-full border-3 border-accent shadow-float"><Avatar person={s.who} size={40} ring={false} /></span><span className="mt-0.5 rounded bg-brand px-1.5 text-[0.6875rem] font-semibold whitespace-nowrap text-on-brand">{timeAgo(s.at)}</span></span>)}
 
-      {groups.map((g) => {
+      {groups.flatMap((g): { p: Place | null; at: { left: number; top: number }; g: Group | null }[] => {
         const at = screen(g.x, g.y)
-        const [p] = g.places
-        if (!p || at.left < -60 || at.left > size.w + 60 || at.top < -60 || at.top > size.h + 60) return null
-        if (g.places.length > 1) {
+        if (at.left < -60 || at.left > size.w + 60 || at.top < -60 || at.top > size.h + 60) return []
+        if (g.places.length === 1) return [{ p: g.places[0]!, at, g: null }]
+        /* Neighbours that touch even at full zoom fan out around their shared spot. */
+        if (fanned === g.key && view.z > MAX * 0.94) return g.places.map((p, i) => { const a = (i / g.places.length) * Math.PI * 2 - Math.PI; const far = Math.max(60, g.places.length * 13); return { p, at: { left: at.left + Math.cos(a) * far, top: at.top + 10 + Math.sin(a) * far }, g: null } })
+        return [{ p: null, at, g }]
+      }).map(({ p, at, g }) => {
+        if (g) {
           const people = [...new Set(g.places.flatMap((q) => peopleAt(q.id)))]
           return (
-            <button key={g.key} type="button" aria-label={`${g.places.length} places here. Zoom in`} onClick={() => glide({ x: g.x, y: g.y, z: view.z * 2 })} className="absolute z-3 grid size-12 place-items-center rounded-control border-3 border-surface bg-brand text-title font-bold text-on-brand shadow-float" style={{ left: at.left - 24, top: at.top - 24 }}>
-              {g.places.length}
+            <button key={g.key} type="button" aria-label={`${g.places.length} places here: ${g.places.map((q) => q.name).join(', ')}. ${view.z > MAX * 0.94 ? 'Spread out' : 'Zoom in'}`} onClick={() => openCluster(g)} className="absolute z-2 grid size-13 place-items-center rounded-full p-1 shadow-float" style={{ left: at.left - 26, top: at.top - 48, background: ring(g.places) }}>
+              <span className="grid size-full place-items-center rounded-full bg-surface text-title font-extrabold text-brand">{g.places.length}</span>
               {people.length > 0 && <span className="absolute -top-3 left-8"><AvatarStack people={people} size={26} max={2} /></span>}
             </button>
           )
         }
+        if (!p) return null
         const people = peopleAt(p.id)
         const on = p.id === selected
         const who = people.map((x) => x.name).join(', ')
         return (
-          <button key={p.id} type="button" aria-pressed={on} onClick={() => { onSelect(p.id); glide({ x: p.x, y: p.y }) }} aria-label={who ? `${p.name}. Checked in recently: ${who}` : p.name} className="pointer-events-none absolute flex w-28 flex-col items-center rounded-control" style={{ left: at.left - 56, top: at.top - 50, zIndex: on ? 4 : people.length ? 3 : 2 }}>
-            <span className={`pointer-events-auto relative origin-bottom ${on ? 'marker-pop scale-125' : ''}`}>
+          <button key={p.id} type="button" aria-pressed={on} onClick={() => { onSelect(p.id); glide({ x: p.x, y: p.y, z: Math.max(view.z, 0.7) }) }} aria-label={who ? `${p.name}. Checked in recently: ${who}` : p.name} className={`pointer-events-none absolute flex w-28 flex-col items-center rounded-control transition-opacity ${selected && !on ? 'opacity-60' : ''}`} style={{ left: at.left - 56, top: at.top - 50, zIndex: on ? 5 : people.length ? 4 : 3 }}>
+            {on && <span aria-hidden="true" className="marker-halo absolute -top-1 size-14 rounded-full bg-accent" />}
+            <span className={`pointer-events-auto relative origin-bottom ${on ? 'marker-pop scale-130' : ''}`}>
               <MapMarker category={p.category} selected={on} />
               {people.length > 0 && <span className="absolute -top-2.5 left-8"><AvatarStack people={people} size={30} max={3} /></span>}
             </span>
-            {(on || scale > 0.42) && <span className="map-label pointer-events-auto mt-1 text-center text-small leading-tight font-bold text-balance text-text">{p.name}</span>}
+            {on ? <span className="mt-1.5 rounded-control bg-brand px-2 py-1 text-center text-small leading-tight font-bold text-balance text-on-brand shadow-float">{p.name}</span> : named.has(p.id) && <span className="map-label pointer-events-auto mt-1 text-center text-small leading-tight font-bold text-balance text-text">{p.name}</span>}
           </button>
         )
       })}

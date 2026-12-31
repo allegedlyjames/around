@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { rpc } from '../api'
 import { Screen } from '../components/AppShell'
 import { BadgeArt } from '../components/BadgeArt'
-import { Heading, SignInCard } from '../components/cards'
+import { BlankRow, Heading, SignInCard } from '../components/cards'
 import { Icon } from '../components/Icons'
 import { Button, Sheet } from '../components/ui'
 import { badgeCategories, badges, rarityLabel } from '../data/badges'
 import type { BadgeDefinition } from '../data/types'
+import { go } from '../router'
 import { useApp } from '../state'
 
 interface Progress { value: number; target: number; unlockedAt?: string }
@@ -47,6 +48,7 @@ export function BadgesScreen() {
           </span>
         </button>
       )}
+      {me && earned.length === 0 && <BlankRow art="pins" title="Nothing collected yet" body="Your first check-in earns your first badge. Tap any badge below to see how to get it." action="Check in" onAction={() => go('check-in')} />}
       {earned.length > 0 && (
         <section>
           <Heading>In your collection</Heading>

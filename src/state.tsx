@@ -30,6 +30,12 @@ export function timeAgo(iso: string): string {
   return `${Math.floor(d / 7)} weeks ago`
 }
 
+/** For words other people wrote in public: the day, never the time. */
+export function dayAgo(iso: string): string {
+  const d = Math.max(0, Math.round((new Date().setHours(12, 0, 0, 0) - new Date(iso).setHours(12, 0, 0, 0)) / 86_400_000))
+  return d === 0 ? 'today' : d === 1 ? 'yesterday' : d < 14 ? `${d} days ago` : new Date(iso).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+}
+
 interface AppState {
   /** starting: checking for a session. guest: browsing. in: signed in. recovery: choosing a new password. failed: signed in, but the server can't be reached. */
   status: 'starting' | 'guest' | 'in' | 'recovery' | 'failed'

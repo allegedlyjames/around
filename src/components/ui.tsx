@@ -88,7 +88,17 @@ function Dialog({ className, title, onClose, children }: { className: string; ti
   useEffect(() => {
     const el = ref.current
     if (el && !el.open) el.showModal()
-    return () => el?.close()
+    /* iPhones draw the keyboard over the page, so lift the sheet above it. */
+    const view = window.visualViewport
+    const lift = () => el?.style.setProperty('--keyboard', `${view ? Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop)) : 0}px`)
+    const reveal = (e: FocusEvent) => { if (e.target instanceof HTMLElement && e.target.matches('input, textarea')) window.setTimeout(() => (e.target as HTMLElement).scrollIntoView({ block: 'center' }), 300) }
+    view?.addEventListener('resize', lift)
+    el?.addEventListener('focusin', reveal)
+    return () => {
+      view?.removeEventListener('resize', lift)
+      el?.removeEventListener('focusin', reveal)
+      el?.close()
+    }
   }, [])
   return (
     <dialog
@@ -113,8 +123,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   return (
     <Dialog className="dialog-sheet" title={title} onClose={onClose}>
       {(id) => (
-        <div className="flex flex-col gap-4 px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-          <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-4 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          <div className="sticky top-0 z-10 -mx-5 flex items-start justify-between gap-3 bg-surface px-5 pt-3 pb-1">
             <h2 id={id} className="pt-2 text-display font-bold">{title}</h2>
             <IconButton icon="close" label="Close" onClick={onClose} className="-mr-2 text-muted" />
           </div>

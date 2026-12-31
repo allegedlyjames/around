@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react'
-import { ActivityCard, Heading, listNames, PlaceCard, Stars } from '../components/cards'
+import { ActivityCard, BlankRow, Heading, listNames, PlaceCard, Stars } from '../components/cards'
 import { Icon } from '../components/Icons'
 import type { IconName } from '../components/Icons'
 import { Cover } from '../components/Photo'
 import { MiniMap } from '../components/TownMap'
 import { AvatarStack, Button, Card, IconButton } from '../components/ui'
-import { photos } from '../data/photos'
 import { places } from '../data/places'
 import type { Place } from '../data/types'
 import { back, go, useScrollMemory } from '../router'
@@ -22,6 +21,8 @@ const site = (url: string) => new URL(url).hostname.replace(/^www\./, '')
 const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
 const Out = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noreferrer" className="font-semibold text-action underline underline-offset-2">{children}</a>
 
+const Quick = ({ icon, href, children }: { icon: IconName; href: string; children: ReactNode }) => <a href={href} {...(href.startsWith('tel:') ? {} : { target: '_blank', rel: 'noreferrer' })} className="flex min-h-11 shrink-0 items-center gap-2 rounded-control border border-line bg-surface px-3 text-small font-semibold text-action"><Icon name={icon} size={18} />{children}</a>
+
 const trust = { official: { title: 'From an official source', body: 'These details come from the owner or the Town of Westlock.' }, mapped: { title: 'From OpenStreetMap', body: "Volunteers mapped this place. We haven't confirmed it with the owner." }, listed: { title: 'Not confirmed', body: "This place appears in a public listing. We haven't confirmed that it's open or that the details are right, so call or look before you go." }, local: { title: 'Confirmed open by around', body: "Someone from around, here in Westlock, says it's open. The address comes from a public listing, so call ahead about hours." } }
 
 export function PlaceScreen({ place, onCheckIn, onShowMap }: { place: Place; onCheckIn: () => void; onShowMap: () => void }) {
@@ -32,6 +33,7 @@ export function PlaceScreen({ place, onCheckIn, onShowMap }: { place: Place; onC
   const on = saved.includes(place.id)
   const nearby = places.filter((p) => p.id !== place.id).sort((a, b) => Math.hypot(a.x - place.x, a.y - place.y) - Math.hypot(b.x - place.x, b.y - place.y)).slice(0, 5)
 
+  const find = `${place.name}, ${place.address}, Westlock, Alberta`
   const share = async () => {
     const url = `${window.location.origin}${window.location.pathname}#place-${place.id}`
     try {
@@ -47,7 +49,7 @@ export function PlaceScreen({ place, onCheckIn, onShowMap }: { place: Place; onC
     <div className="flex h-full flex-col bg-canvas">
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-2xl pb-10">
-          <header className="relative h-84 overflow-hidden bg-brand text-on-photo md:rounded-b-card">
+          <header className="relative h-72 overflow-hidden bg-brand text-on-photo md:rounded-b-card">
             <Cover place={place} size="wide" eager />
             <span className="scrim absolute inset-0" />
             <div className="absolute inset-x-0 top-0 flex justify-between p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
@@ -60,7 +62,7 @@ export function PlaceScreen({ place, onCheckIn, onShowMap }: { place: Place; onC
               <p className="mt-1 text-small"><Stars id={place.id} /></p>
             </div>
           </header>
-          {place.photo && <p className="px-4 pt-2 text-small text-muted">Illustrative photo by {photos[place.photo].by}. It isn't a picture of {place.name}.</p>}
+          <p className="px-4 pt-2 text-small text-muted">{place.photo ? <>Photo by {place.photo.by}, {place.photo.licence}. <Out href={place.photo.source}>Source</Out></> : 'A drawing, not this place. We only show photos we have permission to use.'}</p>
 
           <div className="flex flex-col gap-8 px-4 pt-4">
             <section>
@@ -68,10 +70,17 @@ export function PlaceScreen({ place, onCheckIn, onShowMap }: { place: Place; onC
               <p className="text-title leading-snug font-semibold">{place.about}</p>
             </section>
 
+            <nav aria-label={`Open ${place.name} elsewhere`} className="-mx-4 flex gap-2 overflow-x-auto px-4 no-scrollbar">
+              <Quick icon="recentre" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(find)}`}>Directions</Quick>
+              {place.phone && <Quick icon="phone" href={`tel:+1${place.phone.replace(/\D/g, '')}`}>Call</Quick>}
+              {place.website && <Quick icon="link" href={place.website}>Website</Quick>}
+              <Quick icon="camera" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(find)}`}>Photos on Google Maps</Quick>
+              <Quick icon="map" href={`https://maps.apple.com/?q=${encodeURIComponent(find)}`}>Apple Maps</Quick>
+            </nav>
+
             <section>
               <Heading>Details</Heading>
               <Card className="overflow-hidden">
-                <button type="button" onClick={onShowMap} aria-label={`Show ${place.name} on the map`} className="block h-40 w-full"><MiniMap places={[place]} centre={place} zoom={0.36} label={`Map around ${place.name}`} /></button>
                 <dl className="divide-y divide-line">
                   <Fact icon="recentre" label="Address">{place.address}{place.address !== place.locality && `, ${place.locality}`}, Alberta{place.pin === 'approximate' && <span className="block text-small text-muted">The pin is approximate, placed from the address.</span>}</Fact>
                   <Fact icon="calendar" label="Hours">{place.hours ? <>{place.hours.map((h) => <span key={h} className="block">{h}</span>)}{place.hoursNote && <span className="mt-1 block text-small text-muted">{place.hoursNote}</span>}</> : 'Hours not available'}</Fact>
@@ -85,11 +94,17 @@ export function PlaceScreen({ place, onCheckIn, onShowMap }: { place: Place; onC
               </div>
             </section>
 
-            <section>
-              <Heading>Check-ins</Heading>
-              {visits.length ? <div className="flex flex-col gap-3">{visits.slice(0, 5).map((c) => <ActivityCard key={c.id} item={c} atPlace />)}</div> : <p className="text-muted">{me ? "You and your friends haven't checked in here yet." : 'Sign in to see your own and your friends\' check-ins.'}</p>}
-            </section>
             <Voices place={place} onCheckIn={onCheckIn} />
+            <section>
+              <Heading>You and your friends here</Heading>
+              {visits.length ? <div className="flex flex-col gap-3">{visits.slice(0, 5).map((c) => <ActivityCard key={c.id} item={c} atPlace />)}</div> : <BlankRow art="boots" title="No check-ins to show" body={me ? "You haven't been here yet, and no friend has shared a visit in the last 30 days." : "Sign in to see your own, and your friends'."} />}
+            </section>
+            <section>
+              <Heading>On the map</Heading>
+              <Card className="overflow-hidden">
+                <button type="button" onClick={onShowMap} aria-label={`Show ${place.name} on the map`} className="block h-40 w-full"><MiniMap places={[place]} centre={place} zoom={0.36} label={`Map around ${place.name}`} /></button>
+              </Card>
+            </section>
             <section><Heading>Nearby</Heading><div className="carousel -mx-4 px-4">{nearby.map((p) => <PlaceCard key={p.id} place={p} />)}</div></section>
           </div>
         </div>
