@@ -1,19 +1,21 @@
 import { useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, PointerEvent } from 'react'
 import { Wordmark } from '../components/Brand'
+import { categoryColour } from '../components/MapMarker'
 import { Icon } from '../components/Icons'
-import { PlaceRow } from '../components/Rows'
+import { Photo } from '../components/Photo'
+import { listNames, PlaceRow, RatingLine, SaveButton } from '../components/cards'
 import { TownMap } from '../components/TownMap'
-import { Avatar, Button, Chip, EmptyState, IconButton } from '../components/ui'
-import { categories, places } from '../data/sample'
+import { Avatar, AvatarStack, Button, EmptyState, IconButton } from '../components/ui'
+import { categories, places, YOU } from '../data/sample'
 import type { CategoryId } from '../data/types'
 import { go } from '../router'
-import { minutesSince, personById, placeById, timeAgo, useApp } from '../state'
+import { minutesSince, placeById, timeAgo, useApp } from '../state'
 
-const PEEK = 156
+const PEEK = 164
 
-export function MapScreen({ category, setCategory }: { category: CategoryId | null; setCategory: (c: CategoryId | null) => void }) {
-  const { feed, peopleAt, openPlace } = useApp()
+export function MapScreen({ category, setCategory, selected, setSelected, onCheckIn }: { category: CategoryId | null; setCategory: (c: CategoryId | null) => void; selected: string | null; setSelected: (id: string | null) => void; onCheckIn: (id: string) => void }) {
+  const { feed, peopleAt, person } = useApp()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const dragFrom = useRef(0)
@@ -21,85 +23,107 @@ export function MapScreen({ category, setCategory }: { category: CategoryId | nu
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return places.filter((p) => (!category || p.category === category) && (!q || p.name.toLowerCase().includes(q)))
+    return places.filter((p) => (!category || p.category === category) && (!q || `${p.name} ${p.kind} ${p.neighbourhood} ${p.address}`.toLowerCase().includes(q)))
   }, [query, category])
 
+  const place = selected && !open ? shown.find((p) => p.id === selected) : undefined
   const latest = feed.filter((c, i) => minutesSince(c.at) < 180 && feed.findIndex((o) => o.personId === c.personId) === i)
-  const count = latest.filter((c) => c.personId !== 'you').length
+  const count = latest.filter((c) => c.personId !== YOU).length
   const reset = () => { setQuery(''); setCategory(null) }
+  const visitors = place ? peopleAt(place.id) : []
 
   return (
     <div className="flex h-full flex-col">
       <header className="on-brand z-10 bg-brand pt-[env(safe-area-inset-top)] text-on-brand">
         <div className="flex h-14 items-center justify-between pr-2 pl-4">
           <h1><Wordmark height={27} /></h1>
-          <button type="button" onClick={() => go('activity')} className="flex min-h-11 items-center gap-2 rounded-control px-3 font-semibold">
-            <Icon name="activity" size={22} />Activity
-          </button>
+          <button type="button" onClick={() => go('activity')} className="flex min-h-11 items-center gap-2 rounded-control px-3 font-semibold"><Icon name="activity" size={22} />Activity</button>
         </div>
         <div className="px-4 pb-3">
           <div className="flex items-center gap-2 rounded-control bg-brand-raised pl-3 focus-within:outline-2 focus-within:outline-highlight">
             <Icon name="search" size={20} />
-            <input type="search" aria-label="Search places" placeholder="Search places" value={query} onChange={(e: ChangeEvent<HTMLInputElement>) => { setQuery(e.target.value); setOpen(e.target.value !== '') }} className="h-11 min-w-0 flex-1 bg-transparent outline-none placeholder:text-on-brand-muted [&::-webkit-search-cancel-button]:hidden" />
+            <input type="search" aria-label="Search places" placeholder="Search places or streets" value={query} onChange={(e: ChangeEvent<HTMLInputElement>) => { setQuery(e.target.value); setOpen(e.target.value !== '') }} className="h-11 min-w-0 flex-1 bg-transparent outline-none placeholder:text-on-brand-muted [&::-webkit-search-cancel-button]:hidden" />
             {query && <IconButton icon="close" label="Clear search" onClick={() => { setQuery(''); setOpen(false) }} />}
           </div>
         </div>
       </header>
 
       <div className="relative min-h-0 flex-1">
-        <TownMap places={shown} peopleAt={peopleAt} onOpen={openPlace} bottomInset={PEEK} />
+        <TownMap places={shown} peopleAt={peopleAt} selected={place?.id ?? null} onSelect={setSelected} bottomInset={PEEK} />
 
         <div className="no-scrollbar absolute inset-x-0 top-0 z-10 flex gap-2 overflow-x-auto px-3 py-3" role="group" aria-label="Filter by category">
-          <Chip selected={!category} onClick={() => setCategory(null)}>All</Chip>
-          {categories.map((c) => (
-            <Chip key={c.id} icon={c.id} selected={category === c.id} onClick={() => setCategory(category === c.id ? null : c.id)}>{c.label}</Chip>
-          ))}
+          {categories.map((c) => {
+            const on = category === c.id
+            return (
+              <button key={c.id} type="button" aria-pressed={on} onClick={() => setCategory(on ? null : c.id)} className={`flex min-h-11 shrink-0 items-center gap-2 rounded-control py-1.5 pr-3 pl-1.5 text-small font-bold shadow-float ${on ? 'bg-brand text-on-brand' : 'bg-surface'}`}>
+                <span className="grid size-8 place-items-center rounded-md text-on-brand" style={{ background: categoryColour(c.id) }}><Icon name={c.id} size={19} /></span>
+                {c.short}
+              </button>
+            )
+          })}
         </div>
 
         <section aria-label="Friends and places" className="absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-sheet bg-surface shadow-sheet transition-[height] duration-250 ease-out md:right-auto md:left-3 md:w-96" style={{ height: open ? 'calc(100% - 0.5rem)' : PEEK }}>
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => { if (!dragged.current) setOpen(!open); dragged.current = false }}
-            onPointerDown={(e: PointerEvent) => {
-              e.currentTarget.setPointerCapture(e.pointerId)
-              dragFrom.current = e.clientY
-              dragged.current = false
-            }}
-            onPointerUp={(e: PointerEvent) => {
-              const d = e.clientY - dragFrom.current
-              dragged.current = Math.abs(d) > 24
-              if (dragged.current) setOpen(d < 0)
-            }}
-            className="flex min-h-13 w-full shrink-0 touch-none items-center justify-between gap-3 px-4 text-left"
-          >
-            <span className="text-title font-bold">{open ? 'Places on the map' : count === 1 ? '1 friend out and about' : `${count} friends out and about`}</span>
-            <span className="flex items-center gap-1 text-small font-semibold text-action">{open ? 'Show map' : 'All places'}<Icon name={open ? 'down' : 'up'} size={18} /></span>
-          </button>
-
-          {open ? (
-            <div className="min-h-0 flex-1 divide-y divide-line overflow-y-auto border-t border-line pb-6">
-              {shown.length ? shown.map((p) => <PlaceRow key={p.id} place={p} onOpen={openPlace} />) : (
-                <EmptyState icon="search" title="Nothing matches" body="Try a shorter name, or look across every category." action={<Button variant="secondary" onClick={reset}>Clear search and filters</Button>} />
-              )}
+          {place ? (
+            <div className="relative flex h-full flex-col justify-between p-3">
+              <button type="button" onClick={() => go(`place-${place.id}`)} className="flex min-w-0 gap-3 pr-12 text-left">
+                <span className="h-22 w-28 shrink-0 overflow-hidden rounded-control"><Photo key={place.id} id={place.photos[0]} size="card" category={place.category} decorative /></span>
+                <span className="min-w-0">
+                  <span className="block truncate text-title font-bold">{place.name}</span>
+                  <span className="block truncate text-small text-muted">{place.kind}, {place.neighbourhood}</span>
+                  <span className="mt-1.5 flex items-center gap-2 text-small">{visitors.length ? <><AvatarStack people={visitors} size={26} /><span className="truncate">{listNames(visitors)}</span><span className="sr-only">checked in recently</span></> : <RatingLine placeId={place.id} />}</span>
+                </span>
+              </button>
+              <span className="absolute top-2 right-2"><SaveButton place={place} /></span>
+              <div className="grid grid-cols-2 gap-3">
+                <Button variant="secondary" className="min-h-11" onClick={() => go(`place-${place.id}`)}>View place</Button>
+                <Button className="min-h-11" onClick={() => onCheckIn(place.id)}>Check in</Button>
+              </div>
             </div>
           ) : (
-            <div className="no-scrollbar flex gap-3 overflow-x-auto px-4 pb-4">
-              {latest.map((c) => {
-                const who = personById(c.personId)
-                const place = placeById(c.placeId)
-                return place && (
-                  <button key={c.id} type="button" onClick={() => openPlace(place.id)} className="flex h-20 w-60 shrink-0 items-center gap-3 rounded-card border border-line px-3 text-left active:bg-canvas">
-                    <Avatar name={who.name} tone={who.tone} />
-                    <span className="min-w-0">
-                      <span className="block truncate font-bold">{who.name}</span>
-                      <span className="block truncate text-small">{place.name}</span>
-                      <span className="block text-small text-muted">{timeAgo(c.at)}</span>
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
+            <>
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => { if (!dragged.current) setOpen(!open); dragged.current = false }}
+                onPointerDown={(e: PointerEvent) => {
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                  dragFrom.current = e.clientY
+                  dragged.current = false
+                }}
+                onPointerUp={(e: PointerEvent) => {
+                  const d = e.clientY - dragFrom.current
+                  dragged.current = Math.abs(d) > 24
+                  if (dragged.current) setOpen(d < 0)
+                }}
+                className="flex min-h-13 w-full shrink-0 touch-none items-center justify-between gap-3 px-4 text-left"
+              >
+                <span className="text-title font-bold">{open ? 'Places on the map' : count === 1 ? '1 friend around' : `${count} friends around`}</span>
+                <span className="flex items-center gap-1 text-small font-semibold whitespace-nowrap text-action">{open ? 'Show map' : 'All places'}<Icon name={open ? 'down' : 'up'} size={18} /></span>
+              </button>
+              {open ? (
+                <div className="min-h-0 flex-1 divide-y divide-line overflow-y-auto border-t border-line pb-6">
+                  {shown.length ? shown.map((p) => <PlaceRow key={p.id} place={p} onOpen={(id) => go(`place-${id}`)} />) : <EmptyState icon="search" title="Nothing matches" body="Try a shorter name, or look across every category." action={<Button variant="secondary" onClick={reset}>Clear search and filters</Button>} />}
+                </div>
+              ) : (
+                <div className="carousel px-4 pb-4">
+                  {latest.map((c) => {
+                    const who = person(c.personId)
+                    const at = placeById(c.placeId)
+                    return at && (
+                      <button key={c.id} type="button" onClick={() => setSelected(at.id)} className="flex h-24 w-68 items-center overflow-hidden rounded-card border border-line text-left active:bg-canvas">
+                        <span className="relative h-full w-24 shrink-0"><Photo id={c.photoId ?? at.photos[0]} size="thumb" category={at.category} decorative /><span className="absolute -right-4 bottom-2"><Avatar person={who} size={42} /></span></span>
+                        <span className="min-w-0 pr-2 pl-6">
+                          <span className="block truncate font-bold">{c.personId === YOU ? 'You' : who.name}</span>
+                          <span className="block truncate text-small">{at.name}</span>
+                          <span className="block text-small text-muted">{timeAgo(c.at)}</span>
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </>
           )}
         </section>
       </div>

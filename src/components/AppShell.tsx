@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
-import { go } from '../router'
-import type { Route } from '../router'
+import { go, useScrollMemory } from '../router'
+import type { Route, Screen as ScreenName } from '../router'
 import { Mark } from './Brand'
 import { Icon } from './Icons'
 import type { IconName } from './Icons'
 
-const items: { route: Route; label: string; icon: IconName | null }[] = [
+const items: { route: ScreenName; label: string; icon: IconName | null }[] = [
   { route: 'map', label: 'Map', icon: 'map' },
   { route: 'explore', label: 'Explore', icon: 'explore' },
   { route: 'check-in', label: 'Check In', icon: null },
@@ -14,14 +14,14 @@ const items: { route: Route; label: string; icon: IconName | null }[] = [
   { route: 'profile', label: 'Profile', icon: 'profile' },
 ]
 
-const parent: Partial<Record<Route, Route>> = { activity: 'friends', 'design-system': 'profile' }
+const parent: Partial<Record<Route['screen'], ScreenName>> = { activity: 'friends', friend: 'friends', passport: 'profile', 'design-system': 'profile', collection: 'explore' }
 
 export function AppShell({ route, children }: { route: Route; children: ReactNode }) {
-  const current = parent[route] ?? route
+  const current = parent[route.screen] ?? route.screen
   return (
     <div className="flex h-dvh flex-col bg-canvas md:flex-row-reverse">
       <main className="relative min-h-0 min-w-0 flex-1">{children}</main>
-      <nav aria-label="Main" className="relative z-20 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:w-24 md:border-t-0 md:border-r md:pt-4">
+      {route.screen !== 'place' && <nav aria-label="Main" className="relative z-20 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:w-24 md:border-t-0 md:border-r md:pt-4">
         <ul className="mx-auto grid max-w-xl grid-cols-6 md:grid-cols-1 md:gap-2">
           {items.map((it) => {
             const on = it.route === current
@@ -41,12 +41,14 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
             )
           })}
         </ul>
-      </nav>
+      </nav>}
     </div>
   )
 }
 
-export function Screen({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+/** flush: the first child runs edge to edge under the header. */
+export function Screen({ title, action, flush = false, children }: { title: string; action?: ReactNode; flush?: boolean; children: ReactNode }) {
+  const scroller = useScrollMemory(title)
   return (
     <div className="flex h-full flex-col">
       <header className="on-brand bg-brand pt-[env(safe-area-inset-top)] text-on-brand">
@@ -55,8 +57,8 @@ export function Screen({ title, action, children }: { title: string; action?: Re
           <h1 className="text-title font-bold">{title}</h1>
         </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-2xl flex-col gap-6 px-4 pt-5 pb-12">{children}</div>
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+        <div className={`mx-auto flex max-w-2xl flex-col gap-8 px-4 pb-12 ${flush ? 'flush' : 'pt-5'}`}>{children}</div>
       </div>
     </div>
   )

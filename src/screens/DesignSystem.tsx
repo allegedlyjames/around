@@ -1,8 +1,13 @@
 import { useState } from 'react'
 import { Screen } from '../components/AppShell'
 import { Mark, Tagline, Wordmark } from '../components/Brand'
-import { Button, Card, EmptyState, ErrorState, IconButton, LoadingRows, Modal, Sheet } from '../components/ui'
-import { go } from '../router'
+import { BadgeArt } from '../components/BadgeArt'
+import { FeatureCard } from '../components/cards'
+import { MapMarker } from '../components/MapMarker'
+import { Avatar, Button, Card, EmptyState, ErrorState, IconButton, LoadingRows, Modal, Sheet } from '../components/ui'
+import { badges } from '../data/badges'
+import { categories, friends, places } from '../data/sample'
+import { back } from '../router'
 
 const swatches: [string, string][] = [
   ['navy', '#142B4D'], ['blue', '#2878E8'], ['sky', '#66B9F5'], ['ice', '#EAF2FC'], ['white', '#FFFFFF'], ['ink', '#101B2C'],
@@ -22,7 +27,7 @@ export function DesignSystem() {
   const [modal, setModal] = useState(false)
   const [failed, setFailed] = useState(true)
   return (
-    <Screen title="Design system" action={<IconButton icon="back" label="Back to Profile" onClick={() => go('profile')} className="-ml-2" />}>
+    <Screen title="Design system" action={<IconButton icon="back" label="Back" onClick={back} className="-ml-2" />}>
       <section>
         <h2 className="mb-3 text-title font-bold">Logo and app icon</h2>
         <Card className="overflow-hidden">
@@ -43,6 +48,18 @@ export function DesignSystem() {
       <section>
         <h2 className="mb-3 text-title font-bold">Type</h2>
         <Card className="flex flex-col gap-2 p-4"><p className="text-display font-bold">Where are you?</p><p className="text-title font-bold">Copper Kettle Café</p><p>Counter seats and big windows.</p><p className="text-small text-muted">12 min ago</p></Card>
+      </section>
+      <section>
+        <h2 className="mb-3 text-title font-bold">People are circles, places are not</h2>
+        <Card className="flex flex-col gap-4 p-4"><div className="flex flex-wrap gap-2">{friends.map((f) => <Avatar key={f.id} person={f} size={52} />)}<Avatar person={{ id: 'x', name: 'Sam', bio: '', favourites: [], badges: [] }} size={52} /></div><div className="flex flex-wrap gap-3">{categories.map((c) => <MapMarker key={c.id} category={c.id} />)}<MapMarker category="food" selected /></div></Card>
+      </section>
+      <section>
+        <h2 className="mb-3 text-title font-bold">Badge rarity</h2>
+        <Card className="flex flex-wrap justify-center gap-3 p-4">{['first', 'refill', 'margin', 'circle', 'legend', 'owl'].flatMap((id) => badges.find((b) => b.id === id) ?? []).map((b) => <BadgeArt key={b.id} badge={b} size={92} state={b.hidden ? 'locked' : 'earned'} />)}</Card>
+      </section>
+      <section>
+        <h2 className="mb-3 text-title font-bold">Feature card</h2>
+        {places[3] && <FeatureCard place={places[3]} />}
       </section>
       <section>
         <h2 className="mb-3 text-title font-bold">Buttons and overlays</h2>

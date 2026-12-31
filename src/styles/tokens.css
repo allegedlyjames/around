@@ -32,15 +32,54 @@
   --role-line: #d3dfee;
   --role-danger: #b3261e;
 
-  --role-map-land: #e3ecf7;
-  --role-map-block: #d6e2f1;
+  --role-star: #e09a0b;
+  --role-like: #d23f4d;
+  --role-on-photo: #ffffff;
+
+  /* One colour per kind of place. White icons pass 3:1 on all of them. */
+  --role-cat-food: #d9573f;
+  --role-cat-outdoors: #2b8a60;
+  --role-cat-shopping: #b06f0c;
+  --role-cat-recreation: #2878e8;
+  --role-cat-culture: #6b57c8;
+
+  --role-map-field-a: #e8eccd;
+  --role-map-field-b: #dbe7c9;
+  --role-map-field-c: #f1ead0;
+  --role-map-land: #eef2f5;
+  --role-map-building: #d8e1ec;
+  --role-map-roof: #c8d4e3;
   --role-map-road: #ffffff;
-  --role-map-water: #a8d6f8;
-  --role-map-park: #cde5d8;
-  --role-map-rail: #8ea3c0;
+  --role-map-main: #ffe3a3;
+  --role-map-casing: #cfd9e5;
+  --role-map-water: #8fcdf4;
+  --role-map-shore: #c4e6fa;
+  --role-map-park: #bfe0bd;
+  --role-map-tree: #86bf90;
+  --role-map-rail: #8091aa;
+  --role-map-label: #4a5b74;
 
   --glow-on-brand: 0 0 16px rgb(102 185 245 / 0.55);
   --glow-on-surface: 0 0 14px rgb(102 185 245 / 0.6);
+}
+
+/* The same map after dark, for the welcome screen and passport. */
+.map-night {
+  --role-map-field-a: #16305a;
+  --role-map-field-b: #173360;
+  --role-map-field-c: #142c53;
+  --role-map-land: #1a3763;
+  --role-map-building: #234777;
+  --role-map-roof: #2b5388;
+  --role-map-road: #2f5a92;
+  --role-map-main: #4a82c4;
+  --role-map-casing: #1a3763;
+  --role-map-water: #2466a8;
+  --role-map-shore: #1f558d;
+  --role-map-park: #1f4f64;
+  --role-map-tree: #2b6a78;
+  --role-map-rail: #5e87bb;
+  --role-map-label: transparent;
 }
 
 @theme inline {
@@ -62,6 +101,9 @@
   --color-line: var(--role-line);
   --color-danger: var(--role-danger);
   --color-map-land: var(--role-map-land);
+  --color-star: var(--role-star);
+  --color-like: var(--role-like);
+  --color-on-photo: var(--role-on-photo);
 
   --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
 
@@ -71,8 +113,9 @@
   --text-body--line-height: 1.5;
   --text-title: 1.1875rem;
   --text-title--line-height: 1.25;
-  --text-display: 1.625rem;
-  --text-display--line-height: 1.15;
+  --text-display: 1.75rem;
+  --text-display--line-height: 1.1;
+  --text-display--letter-spacing: -0.02em;
 
   --radius-control: 0.625rem;
   --radius-card: 0.875rem;

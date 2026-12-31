@@ -3,6 +3,7 @@ import type { ButtonHTMLAttributes, ReactNode, SyntheticEvent } from 'react'
 import type { Person } from '../data/types'
 import { Icon } from './Icons'
 import type { IconName } from './Icons'
+import { Portrait } from './Portrait'
 
 type Variant = 'primary' | 'secondary' | 'quiet' | 'danger'
 
@@ -61,17 +62,19 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   )
 }
 
-const tones: Record<Person['tone'], string> = {
-  navy: 'bg-brand text-on-brand',
-  blue: 'bg-action text-on-brand',
-  sky: 'bg-highlight text-text',
-  ice: 'bg-line text-text',
+/** People are always circles. Places never are. */
+export function Avatar({ person, size = 44, ring = true }: { person: Person; size?: number; ring?: boolean }) {
+  return (
+    <span aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.42 }} className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-action font-bold text-on-brand ${ring ? 'border-2 border-surface' : ''}`}>
+      {person.look ? <Portrait look={person.look} /> : person.name.charAt(0)}
+    </span>
+  )
 }
 
-export function Avatar({ name, tone, size = 44 }: { name: string; tone: Person['tone']; size?: number }) {
+export function AvatarStack({ people, size = 28, max = 4 }: { people: Person[]; size?: number; max?: number }) {
   return (
-    <span aria-hidden="true" style={{ width: size, height: size, fontSize: Math.max(12, size * 0.42) }} className={`grid shrink-0 place-items-center rounded-full border-2 border-surface font-bold ${tones[tone]}`}>
-      {name.charAt(0)}
+    <span className="flex" aria-hidden="true">
+      {people.slice(0, max).map((p, i) => <span key={p.id} style={{ marginLeft: i ? -size * 0.32 : 0 }}><Avatar person={p} size={size} /></span>)}
     </span>
   )
 }

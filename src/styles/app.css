@@ -86,6 +86,54 @@
     -webkit-text-stroke: 4px var(--role-surface);
   }
 
+  /* Keeps white text readable on any photo. */
+  .scrim {
+    background: linear-gradient(to top, rgb(10 20 38 / 0.86), rgb(10 20 38 / 0.42) 45%, transparent 78%);
+  }
+  .scrim-top {
+    background: linear-gradient(to bottom, rgb(10 20 38 / 0.5), transparent);
+  }
+  /* First section runs edge to edge under the header. */
+  .flush > :first-child {
+    margin-inline: -1rem;
+  }
+  .flush > button:first-child {
+    width: calc(100% + 2rem);
+  }
+  .fill > * {
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .welcome-fade {
+    background: linear-gradient(to top, var(--role-brand) 34%, rgb(20 43 77 / 0.35) 62%, rgb(20 43 77 / 0.55));
+  }
+  .badge-locked {
+    filter: saturate(0.25) opacity(0.62);
+  }
+  .carousel {
+    display: flex;
+    gap: 0.75rem;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .carousel::-webkit-scrollbar {
+    display: none;
+  }
+  .carousel > * {
+    flex: none;
+    scroll-snap-align: center;
+  }
+  .badge-pop {
+    animation: badge-pop 700ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  }
+  .marker-pop {
+    animation: marker-pop 260ms cubic-bezier(0.2, 1.5, 0.4, 1);
+  }
+  .toast {
+    animation: rise 220ms ease-out;
+  }
+
   .skeleton {
     background: var(--role-line);
     animation: breathe 1.4s ease-in-out infinite alternate;
@@ -103,6 +151,12 @@
 
 @keyframes rise {
   from { transform: translateY(100%); }
+}
+@keyframes badge-pop {
+  from { opacity: 0; transform: scale(0.3) rotate(-25deg); }
+}
+@keyframes marker-pop {
+  from { transform: scale(0.8); }
 }
 @keyframes appear {
   from { opacity: 0; transform: scale(0.96); }
