@@ -36,6 +36,7 @@ const { elements } = await ask()
 const map = { park: '', wood: '', water: '', stream: '', campus: '', building: '', rail: '', main: '', street: '', service: '', trail: '', labels: [] }
 const pois = []
 const streets = new Map()
+const lines = {}
 for (const e of elements) {
   const t = e.tags ?? {}
   const rings = e.type === 'relation' ? (e.members ?? []).filter((m) => m.role === 'outer' && m.geometry).map((m) => m.geometry) : e.geometry ? [e.geometry] : []
@@ -46,6 +47,7 @@ for (const e of elements) {
     else if (/^(residential|unclassified|living_street|road)$/.test(h)) put('street')
     else if (h === 'service') put('service')
     else if (/^(footway|path|cycleway|track|pedestrian)$/.test(h) && t.footway !== 'crossing') put('trail')
+    if (t.name && rings[0]) (lines[t.name] ??= []).push(rings[0].map(xy))
     if (t.name && rings[0]) { const best = streets.get(t.name); const len = rings[0].length > 1 ? Math.hypot(...[0, 1].map((i) => xy(rings[0][0])[i] - xy(rings[0].at(-1))[i])) : 0; if (!best || len > best.len) streets.set(t.name, { len, g: rings[0].map(xy) }) }
   } else if (t.railway === 'rail') put('rail')
   else if (t.building && e.type === 'way') put('building', true, 1)
@@ -65,4 +67,5 @@ for (const [name, s] of streets) if (s.len > 120) { const m = Math.floor(s.g.len
 mkdirSync('src/data', { recursive: true })
 writeFileSync('src/data/westlock-map.json', JSON.stringify({ source: 'OpenStreetMap contributors, ODbL', fetched: new Date().toISOString().slice(0, 10), lat: LAT, lon: LON, ...map }))
 writeFileSync('scripts/osm-places.json', JSON.stringify(pois, null, 0).replaceAll('},{', '},\n{'))
+writeFileSync('scripts/osm-streets.json', JSON.stringify(lines))
 console.log(Object.fromEntries(Object.entries(map).map(([k, v]) => [k, v.length])), 'places', pois.length)

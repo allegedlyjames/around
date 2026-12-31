@@ -17,5 +17,5 @@ jobs:
       - run: |
           git config user.name "around map bot"
           git config user.email "actions@github.com"
-          git add src/data/westlock-map.json scripts/osm-places.json
+          git add src/data/westlock-map.json scripts/osm-places.json scripts/osm-streets.json
           git diff --cached --quiet || (git commit -m "Refresh Westlock map from OpenStreetMap" && git push)
