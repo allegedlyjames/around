@@ -1,27 +1,34 @@
 # Status
 
-`main`: approved Phase 1. `design-pass-2`: approved redesign. `launch`: the real app, in progress.
+`main`: approved Phase 1. `design-pass-2`: approved redesign. `launch`: the real app.
 
-## Works, tested against a real PostgreSQL database
-Sign-up, email confirmation, sign-in, password reset, profile, one-time tutorial saved to the account,
-real check-ins with server-side points and badges, passport, saved places, friends by username,
-friends-only and private check-ins, block, report, data download, account deletion.
+## Built and tested
+Accounts, profile, one-time tutorial, check-ins with photos, passport, saved places, collections, friends by username,
+likes, comments, reviews and ratings, tips and helpful votes, corrections, mayorships (opt-in, 30 days, at least 3 different days),
+notifications inside the app, 118 badges, points and levels, reports, moderation, time-limited friends-only location sharing,
+data download and account deletion. Every write goes through a database function; clients can't write to any table.
 
-## Needs an account from the owner
-Supabase (free) for accounts and data, then Cloudflare Pages (free) for the web address.
+## Hosting
+Supabase project `around` (Canada, free plan). GitHub Pages publishes `main` through `.github/workflows/pages.yml`.
+Pages needs a public repository on GitHub's free plan. It can't send security headers, so the policy is a tag in the page.
+HSTS and frame-ancestors aren't available there; the app refuses to run inside another page instead.
 
 ## Before opening to the public
-- Email: Supabase's built-in sender is for testing only. Connect a proper email sender.
+- Email: Supabase's built-in sender is for testing only and won't reach the public. Connect a proper email sender.
 - Privacy notice and terms are drafts. Alberta's PIPA and Canada's PIPEDA need a review, and a contact address.
-- Someone has to read reports. For now that is the `reports` table in Supabase.
-- Confirm the four places marked "listed": Ramzi's, Apollo Pizza, Alberta Cafe, Boston Pizza.
-- Leaked-password protection and CAPTCHA are Supabase settings to switch on.
+- Turn on leaked-password protection (paid plan) or a CAPTCHA in Supabase if sign-ups are abused.
+- Free Supabase projects pause after a week without activity.
 
-## Not built yet
-Reviews, tips, comments, likes, photos on check-ins, notifications, mayorships, corrections, a moderator screen,
-live location sharing. Check-ins rely on honesty: they are limited per hour and per day, but position is not verified.
+## Known limits
+Check-ins rely on honesty: they are limited per hour and per day, but position is not verified.
+Approved corrections are recorded, then someone edits `src/data/places.json`. Photos aren't scanned automatically:
+three different reports hide something until a moderator looks. No push notifications.
 
 ## Places
 37 records in `src/data/places.json`, each with a source and the date checked. Run `node scripts/build-setup.mjs` after editing.
+Ramzi's, Apollo Pizza, Alberta Cafe and Boston Pizza were confirmed open by the owner of around in December 2026.
 Left out because no reliable source was found: Between The Buns, Mr.ChefAngel, Courtyard Buffet. The Rotary Walking Trail
 is real but has no confirmed starting point to pin. No venue photos are used: covers are labelled illustrations or the map.
+
+## Adding a moderator
+In Supabase, SQL editor: `insert into private.moderators select id from public.profiles where username = 'their_username';`

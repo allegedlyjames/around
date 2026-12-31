@@ -5,7 +5,7 @@ import { BadgeArt } from '../components/BadgeArt'
 import { Heading, SignInCard } from '../components/cards'
 import { Icon } from '../components/Icons'
 import { Button, Sheet } from '../components/ui'
-import { badges, rarityLabel } from '../data/badges'
+import { badgeCategories, badges, rarityLabel } from '../data/badges'
 import type { BadgeDefinition } from '../data/types'
 import { useApp } from '../state'
 
@@ -14,7 +14,7 @@ interface Progress { value: number; target: number; unlockedAt?: string }
 function Bar({ progress }: { progress: Progress }) {
   return (
     <span role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={progress.target} aria-valuenow={progress.value} className="block h-2 overflow-hidden rounded-full bg-line">
-      <span className="block h-full rounded-full bg-accent" style={{ width: `${(progress.value / progress.target) * 100}%` }} />
+      <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.min(100, (progress.value / progress.target) * 100)}%` }} />
     </span>
   )
 }
@@ -57,8 +57,13 @@ export function BadgesScreen() {
       )}
       <section>
         <Heading>{earned.length ? 'Still out there' : 'All badges'}</Heading>
+        <p className="text-muted">{earned.length} of {badges.length} collected</p>
+      </section>
+      {badgeCategories.map((group) => ({ group, list: locked.filter((b) => b.badge.category === group) })).filter((g) => g.list.length).map(({ group, list }) => (
+      <section key={group}>
+        <Heading>{group}</Heading>
         <ul className="grid grid-cols-3 gap-x-2 gap-y-5 sm:grid-cols-4">
-          {locked.map(({ badge, p }) => (
+          {list.map(({ badge, p }) => (
             <li key={badge.id}>
               <button type="button" onClick={() => setOpen(badge)} className="flex w-full flex-col items-center gap-1 rounded-control text-center">
                 <BadgeArt badge={badge} size={98} state="locked" />
@@ -70,6 +75,7 @@ export function BadgesScreen() {
           ))}
         </ul>
       </section>
+      ))}
 
       {open && sheet && (
         <Sheet title={secret ? 'A secret badge' : open.name} onClose={() => setOpen(null)}>
@@ -79,7 +85,7 @@ export function BadgesScreen() {
             <div className="rounded-control bg-canvas p-3"><dt className="text-small text-muted">Rarity</dt><dd className="font-bold">{open.hidden ? 'Hidden' : rarityLabel[open.rarity]}</dd></div>
             <div className="rounded-control bg-canvas p-3"><dt className="text-small text-muted">{sheet.unlockedAt ? 'Unlocked' : 'Status'}</dt><dd className="flex items-center gap-1.5 font-bold">{sheet.unlockedAt ? new Date(sheet.unlockedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : <><Icon name="lock" size={16} />Locked</>}</dd></div>
           </dl>
-          {!secret && !sheet.unlockedAt && <div><p className="mb-2 font-semibold">{open.unlock}</p>{open.rule.kind === 'server' ? <p className="text-small text-muted">Starts counting once tips open.</p> : <><Bar progress={sheet} /><p className="mt-1.5 text-small text-muted">{sheet.value} of {sheet.target}</p></>}</div>}
+          {!secret && !sheet.unlockedAt && <div><p className="mb-2 font-semibold">{open.unlock}</p><Bar progress={sheet} /><p className="mt-1.5 text-small text-muted">{sheet.value} of {sheet.target}</p></div>}
           <Button block variant="secondary" onClick={() => setOpen(null)}>Close</Button>
         </Sheet>
       )}

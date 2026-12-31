@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ActivityCard, Heading, listNames, PlaceCard } from '../components/cards'
+import { ActivityCard, Heading, listNames, PlaceCard, Stars } from '../components/cards'
 import { Icon } from '../components/Icons'
 import type { IconName } from '../components/Icons'
 import { Cover } from '../components/Photo'
@@ -10,6 +10,7 @@ import { places } from '../data/places'
 import type { Place } from '../data/types'
 import { back, go, useScrollMemory } from '../router'
 import { useApp } from '../state'
+import { Voices } from './Voices'
 
 const Fact = ({ icon, label, children }: { icon: IconName; label: string; children: ReactNode }) => (
   <div className="flex gap-3 px-4 py-3">
@@ -21,7 +22,7 @@ const site = (url: string) => new URL(url).hostname.replace(/^www\./, '')
 const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
 const Out = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noreferrer" className="font-semibold text-action underline underline-offset-2">{children}</a>
 
-const trust = { official: { title: 'From an official source', body: 'These details come from the owner or the Town of Westlock.' }, mapped: { title: 'From OpenStreetMap', body: "Volunteers mapped this place. We haven't confirmed it with the owner." }, listed: { title: 'Not confirmed', body: "This place appears in a public listing. We haven't confirmed that it's open or that the details are right, so call or look before you go." } }
+const trust = { official: { title: 'From an official source', body: 'These details come from the owner or the Town of Westlock.' }, mapped: { title: 'From OpenStreetMap', body: "Volunteers mapped this place. We haven't confirmed it with the owner." }, listed: { title: 'Not confirmed', body: "This place appears in a public listing. We haven't confirmed that it's open or that the details are right, so call or look before you go." }, local: { title: 'Confirmed open by around', body: "Someone from around, here in Westlock, says it's open. The address comes from a public listing, so call ahead about hours." } }
 
 export function PlaceScreen({ place, onCheckIn, onShowMap }: { place: Place; onCheckIn: () => void; onShowMap: () => void }) {
   const { me, feed, peopleAt, saved, toggleSaved, say } = useApp()
@@ -56,7 +57,7 @@ export function PlaceScreen({ place, onCheckIn, onShowMap }: { place: Place; onC
             <div className="absolute inset-x-4 bottom-4">
               <h1 className="text-[2rem] leading-[1.05] font-extrabold tracking-tight text-balance">{place.name}</h1>
               <p className="mt-1.5">{place.kind}</p>
-              <p className="mt-1 flex items-center gap-1 text-small"><Icon name="star" size={15} />Not rated yet</p>
+              <p className="mt-1 text-small"><Stars id={place.id} /></p>
             </div>
           </header>
           {place.photo && <p className="px-4 pt-2 text-small text-muted">Illustrative photo by {photos[place.photo].by}. It isn't a picture of {place.name}.</p>}
@@ -88,7 +89,7 @@ export function PlaceScreen({ place, onCheckIn, onShowMap }: { place: Place; onC
               <Heading>Check-ins</Heading>
               {visits.length ? <div className="flex flex-col gap-3">{visits.slice(0, 5).map((c) => <ActivityCard key={c.id} item={c} atPlace />)}</div> : <p className="text-muted">{me ? "You and your friends haven't checked in here yet." : 'Sign in to see your own and your friends\' check-ins.'}</p>}
             </section>
-            <section><Heading>Reviews and tips</Heading><p className="text-muted">None yet. Writing them opens in a later update.</p></section>
+            <Voices place={place} onCheckIn={onCheckIn} />
             <section><Heading>Nearby</Heading><div className="carousel -mx-4 px-4">{nearby.map((p) => <PlaceCard key={p.id} place={p} />)}</div></section>
           </div>
         </div>

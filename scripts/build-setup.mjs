@@ -1,6 +1,7 @@
 /* Joins the schema with the place directory and badge rules: node scripts/build-setup.mjs */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { badges } from '../src/data/badges.ts'
+import { collections } from '../src/data/collections.ts'
 const places = JSON.parse(readFileSync('src/data/places.json', 'utf8'))
 const q = (v) => `'${String(v).replaceAll("'", "''")}'`
 const seed = `
@@ -13,6 +14,10 @@ on conflict (id) do update set name = excluded.name, category = excluded.categor
 insert into public.badges (id, rule, target) values
 ${badges.map((b) => `  (${q(b.id)}, ${q(JSON.stringify(b.rule))}, ${b.rule.target})`).join(',\n')}
 on conflict (id) do update set rule = excluded.rule, target = excluded.target;
+
+insert into private.collections (id, place_ids) values
+${collections.map((c) => `  (${q(c.id)}, ${q(`{${c.placeIds.join(',')}}`)})`).join(',\n')}
+on conflict (id) do update set place_ids = excluded.place_ids;
 `
 writeFileSync('supabase/setup.sql', readFileSync('supabase/schema.sql', 'utf8') + seed)
 console.log('supabase/setup.sql:', places.length, 'places,', badges.length, 'badges')

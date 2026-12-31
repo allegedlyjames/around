@@ -7,7 +7,7 @@ import { Cover } from '../components/Photo'
 import { listNames, nameOf, PlaceRow, SaveButton } from '../components/cards'
 import { TownMap } from '../components/TownMap'
 import { Avatar, AvatarStack, Button, EmptyState, IconButton } from '../components/ui'
-import { categories, placeById, places } from '../data/places'
+import { categories, placeById, places, toMap } from '../data/places'
 import type { CategoryId } from '../data/types'
 import { go } from '../router'
 import { minutesSince, RECENT_MINUTES, timeAgo, useApp } from '../state'
@@ -15,7 +15,7 @@ import { minutesSince, RECENT_MINUTES, timeAgo, useApp } from '../state'
 const PEEK = 164
 
 export function MapScreen({ category, setCategory, selected, setSelected, onCheckIn, here, onLocate }: { category: CategoryId | null; setCategory: (c: CategoryId | null) => void; selected: string | null; setSelected: (id: string | null) => void; onCheckIn: (id: string) => void; here: { x: number; y: number } | null; onLocate: () => void }) {
-  const { me, feed, peopleAt, person } = useApp()
+  const { me, feed, peopleAt, person, nearby, unread } = useApp()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const dragFrom = useRef(0)
@@ -30,6 +30,7 @@ export function MapScreen({ category, setCategory, selected, setSelected, onChec
   const latest = feed.filter((c, i) => minutesSince(c.at) < RECENT_MINUTES && feed.findIndex((o) => o.personId === c.personId) === i)
   const count = latest.filter((c) => c.personId !== me?.id).length
   const reset = () => { setQuery(''); setCategory(null) }
+  const sharing = nearby.flatMap((s) => { const who = person(s.id); return who ? [{ who, at: s.at, ...toMap(s.lat, s.lon) }] : [] })
   const visitors = place ? peopleAt(place.id) : []
 
   return (
@@ -37,7 +38,10 @@ export function MapScreen({ category, setCategory, selected, setSelected, onChec
       <header className="on-brand z-10 bg-brand pt-[env(safe-area-inset-top)] text-on-brand">
         <div className="flex h-14 items-center justify-between pr-2 pl-4">
           <h1><Wordmark height={27} /></h1>
-          <button type="button" onClick={() => go('activity')} className="flex min-h-11 items-center gap-2 rounded-control px-3 font-semibold"><Icon name="activity" size={22} />Activity</button>
+          <span className="flex items-center">
+            {me && <span className="relative"><IconButton icon="bell" label={unread ? `Notifications, ${unread} new` : 'Notifications'} onClick={() => go('notifications')} />{unread > 0 && <span className="pointer-events-none absolute top-1.5 right-1.5 size-3 rounded-full border-2 border-brand bg-highlight" />}</span>}
+            <button type="button" onClick={() => go('activity')} className="flex min-h-11 items-center gap-2 rounded-control px-3 font-semibold"><Icon name="activity" size={22} />Activity</button>
+          </span>
         </div>
         <div className="px-4 pb-3">
           <div className="flex items-center gap-2 rounded-control bg-brand-raised pl-3 focus-within:outline-2 focus-within:outline-highlight">
@@ -49,7 +53,7 @@ export function MapScreen({ category, setCategory, selected, setSelected, onChec
       </header>
 
       <div className="relative min-h-0 flex-1">
-        <TownMap places={shown} peopleAt={peopleAt} selected={place?.id ?? null} onSelect={setSelected} bottomInset={PEEK} here={here} onLocate={onLocate} />
+        <TownMap places={shown} peopleAt={peopleAt} selected={place?.id ?? null} onSelect={setSelected} bottomInset={PEEK} sharing={sharing} here={here} onLocate={onLocate} />
 
         <div className="no-scrollbar absolute inset-x-0 top-0 z-10 flex gap-2 overflow-x-auto px-3 py-3" role="group" aria-label="Filter by category">
           {categories.map((c) => {

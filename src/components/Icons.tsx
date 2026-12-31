@@ -30,6 +30,8 @@ const paths = {
   check: <path d="m4.5 12.5 5 5 10-11" />,
   alert: <><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.1" /></>,
   pin: <><circle cx="12" cy="12" r="8" strokeDasharray="38 13" /><circle cx="12" cy="12" r="1.5" /></>,
+  bell: <><path d="M5 17h14c-1.5-2-2-3.5-2-7a5 5 0 0 0-10 0c0 3.5-.5 5-2 7z" /><path d="M10 20.500h4M12 5V3" /></>,
+  flag: <path d="M5 21V4c5-3 8 3 14 0v10c-6 3-9-3-14 0" />,
   calendar: <><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M8.5 3v4M15.5 3v4" /></>,
   pencil: <path d="m4 20 1-5L16 4l4 4L9 19zM13.5 6.5l4 4" />,
   food: <><path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z" /><path d="M17 10.5h1.5a2.5 2.5 0 0 1 0 5H17M8 3v2.5M12.5 3v2.5" /></>,

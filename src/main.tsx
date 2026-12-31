@@ -10,6 +10,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.service
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root')
+/* No other site may put the published app inside a frame and trick people into tapping it. */
+if (import.meta.env.PROD && window.top !== window.self) throw new Error('around does not run inside another page')
 createRoot(root).render(
   <StrictMode>
     <ErrorBoundary>

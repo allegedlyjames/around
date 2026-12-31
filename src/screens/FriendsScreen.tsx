@@ -6,9 +6,10 @@ import { ActivityCard, Blank, Heading, nameOf, SignInCard } from '../components/
 import { Icon } from '../components/Icons'
 import { Avatar, Button, IconButton, Modal, Segmented, Sheet } from '../components/ui'
 import { placeById } from '../data/places'
-import type { Person } from '../data/types'
+import type { CheckIn, Person } from '../data/types'
 import { back, go, useScrollMemory } from '../router'
 import { timeAgo, useApp } from '../state'
+import { ShareLocation } from './ShareLocation'
 import { CircleArt } from './Welcome'
 
 function AddFriend() {
@@ -34,11 +35,12 @@ function AddFriend() {
 }
 
 export function FriendsScreen({ view }: { view: 'friends' | 'activity' }) {
-  const { me, feed, friends, incoming, act } = useApp()
-  const [removing, setRemoving] = useState<string | null>(null)
+  const { me, feed, friends, incoming, act, removeCheckIn, unread } = useApp()
+  const [removing, setRemoving] = useState<CheckIn | null>(null)
   if (!me) return <Screen title="Friends"><SignInCard art={<CircleArt size="11rem" />} title="Find your people" body="Sign up to add friends and see the check-ins they share with you." /></Screen>
   return (
     <Screen title="Friends">
+      <button type="button" onClick={() => go('notifications')} className="-mb-4 flex min-h-12 items-center gap-3 rounded-control border border-line bg-surface px-4 font-semibold"><span className="text-action"><Icon name="bell" size={22} /></span>Notifications<span className="ml-auto text-small text-muted">{unread ? `${unread} new` : 'All caught up'}</span><Icon name="chevron" size={18} /></button>
       <Segmented label="View" value={view} onChange={go} options={[{ value: 'friends', label: 'Friends' }, { value: 'activity', label: 'Activity' }]} />
       {view === 'friends' ? (
         <>
@@ -69,15 +71,12 @@ export function FriendsScreen({ view }: { view: 'friends' | 'activity' }) {
             </section>
           ) : <Blank art={<CircleArt size="10rem" />} title="No friends yet" body="Find your people and start exploring. Ask a friend for their username, then add them below." />}
           <AddFriend />
-          <div className="flex gap-3 rounded-card border border-line bg-surface p-4">
-            <span className="text-action"><Icon name="lock" size={24} /></span>
-            <p className="text-small text-muted"><strong className="block text-body text-text">Your location isn't shared</strong>Friends only see check-ins you mark Friends. Live location sharing doesn't exist in around yet.</p>
-          </div>
+          <ShareLocation />
         </>
       ) : feed.length ? (
-        <div className="flex flex-col gap-4">{feed.map((c) => <ActivityCard key={c.id} item={c} {...(c.personId === me.id ? { onRemove: () => setRemoving(c.id) } : {})} />)}</div>
+        <div className="flex flex-col gap-4">{feed.map((c) => <ActivityCard key={c.id} item={c} {...(c.personId === me.id ? { onRemove: () => setRemoving(c) } : {})} />)}</div>
       ) : <Blank art={<CircleArt size="10rem" />} title="Your story starts here" body="Check-ins from you and your friends will show up in this feed." action="Check in" onAction={() => go('check-in')} />}
-      {removing && <Modal title="Remove this check-in?" body="It disappears from your activity, your friends' feeds and your passport. Badges and points you earned stay." confirmLabel="Remove" onClose={() => setRemoving(null)} onConfirm={() => { void act(() => rpc('delete_check_in', { check_in: removing }), 'Check-in removed'); setRemoving(null) }} />}
+      {removing && <Modal title="Remove this check-in?" body="It disappears from your activity, your friends' feeds and your passport. Badges and points you earned stay." confirmLabel="Remove" onClose={() => setRemoving(null)} onConfirm={() => { void removeCheckIn(removing); setRemoving(null) }} />}
     </Screen>
   )
 }

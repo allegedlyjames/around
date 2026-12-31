@@ -17,6 +17,8 @@ create table if not exists public.profiles (
   look smallint not null default 6 check (look between 0 and 7),
   adult_confirmed_at timestamptz,
   onboarded_at timestamptz,
+  mayor_opt_in boolean not null default false,
+  muted text[] not null default '{}',
   created_at timestamptz not null default now()
 );
 
@@ -29,7 +31,7 @@ create table if not exists public.places (
   lon double precision not null check (lon between -114.5 and -113.2),
   check_ins_allowed boolean not null default true,
   source text not null,
-  status text not null check (status in ('official', 'mapped', 'listed')),
+  status text not null check (status in ('official', 'mapped', 'listed', 'local')),
   checked_on date not null
 );
 
@@ -46,6 +48,7 @@ create table if not exists public.checkins (
   place_id text not null references public.places (id),
   audience text not null default 'private' check (audience in ('friends', 'private')),
   caption text not null default '' check (char_length(caption) <= 140),
+  photo text,
   created_at timestamptz not null default now()
 );
 create index if not exists checkins_user on public.checkins (user_id, created_at desc);
@@ -82,6 +85,8 @@ create table if not exists public.reports (
   id uuid primary key default gen_random_uuid(),
   reporter uuid references public.profiles (id) on delete set null,
   reported uuid references public.profiles (id) on delete set null,
+  kind text not null default 'person' check (kind in ('person', 'review', 'tip', 'comment', 'check_in')),
+  target uuid,
   reason text not null check (char_length(reason) between 3 and 500),
   status text not null default 'open' check (status in ('open', 'reviewing', 'closed')),
   created_at timestamptz not null default now()
@@ -89,7 +94,7 @@ create table if not exists public.reports (
 
 -- Points and badges ------------------------------------------------------------
 create table if not exists public.point_rules (action text primary key, points int not null);
-insert into public.point_rules values ('first_check_in', 25), ('repeat_check_in', 5) on conflict do nothing;
+insert into public.point_rules values ('first_check_in', 25), ('repeat_check_in', 5), ('review', 10), ('tip', 10), ('helpful', 2), ('correction', 10), ('collection', 25) on conflict do nothing;
 
 create table if not exists public.point_transactions (
   id bigint generated always as identity primary key,
@@ -108,6 +113,92 @@ create table if not exists public.user_badges (
   earned_at timestamptz not null default now(),
   primary key (user_id, badge_id)
 );
+
+-- Community ----------------------------------------------------------------------------
+create table if not exists public.reviews (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  place_id text not null references public.places (id),
+  stars smallint not null check (stars between 1 and 5),
+  body text not null check (char_length(body) between 10 and 600),
+  hidden boolean not null default false,
+  created_at timestamptz not null default now(),
+  unique (user_id, place_id)
+);
+create index if not exists reviews_place on public.reviews (place_id, created_at desc);
+create table if not exists public.tips (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  place_id text not null references public.places (id),
+  body text not null check (char_length(body) between 5 and 200),
+  hidden boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists tips_place on public.tips (place_id, created_at desc);
+create index if not exists tips_user on public.tips (user_id);
+create table if not exists public.helpful_votes (
+  tip_id uuid not null references public.tips (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  primary key (tip_id, user_id)
+);
+create index if not exists helpful_user on public.helpful_votes (user_id);
+create table if not exists public.likes (
+  checkin_id uuid not null references public.checkins (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (checkin_id, user_id)
+);
+create index if not exists likes_user on public.likes (user_id);
+create table if not exists public.comments (
+  id uuid primary key default gen_random_uuid(),
+  checkin_id uuid not null references public.checkins (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 200),
+  hidden boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists comments_checkin on public.comments (checkin_id, created_at);
+create index if not exists comments_user on public.comments (user_id);
+create table if not exists public.notifications (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  kind text not null check (kind in ('request', 'accepted', 'like', 'comment', 'helpful', 'mayor', 'correction')),
+  actor uuid references public.profiles (id) on delete cascade,
+  place_id text references public.places (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+create index if not exists notifications_user on public.notifications (user_id, created_at desc);
+create index if not exists notifications_actor on public.notifications (actor);
+create table if not exists public.place_corrections (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references public.profiles (id) on delete set null,
+  place_id text not null references public.places (id) on delete cascade,
+  body text not null check (char_length(body) between 5 and 500),
+  status text not null default 'open' check (status in ('open', 'approved', 'declined')),
+  created_at timestamptz not null default now()
+);
+-- One row per term. The current mayor is the row with no end.
+create table if not exists public.mayorships (
+  id bigint generated always as identity primary key,
+  place_id text not null references public.places (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  days int not null,
+  since timestamptz not null default now(),
+  ended_at timestamptz
+);
+create unique index if not exists one_mayor on public.mayorships (place_id) where ended_at is null;
+create index if not exists mayorships_user on public.mayorships (user_id);
+-- One rounded position per person, only while they choose to share it. Deleted when it ends.
+create table if not exists private.location_shares (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  lat double precision not null check (lat between 53.9 and 54.5),
+  lon double precision not null check (lon between -114.5 and -113.2),
+  updated_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+create table if not exists private.collections (id text primary key, place_ids text[] not null);
+create table if not exists private.moderators (user_id uuid primary key references public.profiles (id) on delete cascade);
 
 -- A visit log for cooldowns. Unlike check-ins it is never shown, and it outlives a removed check-in.
 create table if not exists private.visits (
@@ -156,6 +247,17 @@ alter table public.point_transactions enable row level security;
 alter table public.badges enable row level security;
 alter table public.user_badges enable row level security;
 alter table private.visits enable row level security;
+alter table private.location_shares enable row level security;
+alter table private.collections enable row level security;
+alter table private.moderators enable row level security;
+alter table public.reviews enable row level security;
+alter table public.tips enable row level security;
+alter table public.helpful_votes enable row level security;
+alter table public.likes enable row level security;
+alter table public.comments enable row level security;
+alter table public.notifications enable row level security;
+alter table public.place_corrections enable row level security;
+alter table public.mayorships enable row level security;
 
 revoke all on all tables in schema public from anon, authenticated;
 grant select on public.places, public.badges, public.point_rules to anon, authenticated;
@@ -184,21 +286,52 @@ create or replace function private.card(who uuid) returns jsonb language sql sta
   select jsonb_build_object('id', id, 'username', username, 'name', display_name, 'bio', bio, 'look', look) from public.profiles where id = who;
 $$;
 
+/** A check-in with its likes and comments, as one viewer may see it. */
+create or replace function private.post(which uuid, viewer uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('id', c.id, 'user_id', c.user_id, 'place_id', c.place_id, 'audience', c.audience, 'caption', c.caption, 'photo', c.photo, 'created_at', c.created_at,
+    'likes', (select count(*) from public.likes l where l.checkin_id = c.id), 'liked', exists (select 1 from public.likes l where l.checkin_id = c.id and l.user_id = viewer),
+    'comments', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'mine', m.user_id = viewer, 'by', private.card(m.user_id) - 'username' - 'bio' - 'id', 'text', m.body, 'at', m.created_at) order by m.created_at), '[]') from public.comments m where m.checkin_id = c.id and not m.hidden and not private.is_blocked(viewer, m.user_id)))
+  from public.checkins c where c.id = which;
+$$;
+
+create or replace function private.may_see(who uuid, which uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.checkins c where c.id = which and (c.user_id = who or (c.audience = 'friends' and private.are_friends(who, c.user_id))));
+$$;
+
+create or replace function private.notify(who uuid, what text, by_whom uuid, place text default null) returns void language sql security definer set search_path = '' as $$
+  insert into public.notifications (user_id, kind, actor, place_id)
+  select who, what, by_whom, place where who is distinct from by_whom
+    and not exists (select 1 from public.profiles p where p.id = who and what = any (p.muted))
+    and not exists (select 1 from public.notifications n where n.user_id = who and n.kind = what and n.actor is not distinct from by_whom and n.place_id is not distinct from place and n.created_at > now() - interval '1 hour');
+$$;
+
+create or replace function private.pay(who uuid, what text, place text) returns int language plpgsql security definer set search_path = '' as $$
+declare pts int;
+begin
+  if (select count(*) from public.point_transactions t where t.user_id = who and t.points > 0 and t.created_at > now() - interval '24 hours') >= 30 then return 0; end if;
+  select points into pts from public.point_rules where action = what;
+  insert into public.point_transactions (user_id, action, place_id, points) values (who, what, place, pts);
+  return pts;
+end $$;
+
 /** Everything one person needs to use the app, and nothing about anyone else that they may not see. */
 create or replace function public.my_state() returns jsonb language plpgsql security definer set search_path = '' as $$
 declare me uuid := private.me();
 begin
   insert into public.profiles (id) values (me) on conflict do nothing;
   return jsonb_build_object(
-    'profile', (select private.card(me) || jsonb_build_object('onboarded', onboarded_at is not null, 'adult', adult_confirmed_at is not null, 'joined', created_at) from public.profiles where id = me),
+    'profile', (select private.card(me) || jsonb_build_object('onboarded', onboarded_at is not null, 'mayor_opt_in', mayor_opt_in, 'muted', to_jsonb(muted), 'moderator', exists (select 1 from private.moderators m where m.user_id = me), 'adult', adult_confirmed_at is not null, 'joined', created_at) from public.profiles where id = me),
     'saved', (select coalesce(jsonb_agg(place_id order by created_at desc), '[]') from public.saved_places where user_id = me),
     'friends', (select coalesce(jsonb_agg(private.card(case when a = me then b else a end)), '[]') from public.friendships where me in (a, b)),
     'incoming', (select coalesce(jsonb_agg(private.card(from_id) order by created_at desc), '[]') from public.friend_requests where to_id = me),
     'blocked', (select coalesce(jsonb_agg(private.card(blocked)), '[]') from public.blocks where blocker = me),
     'points', (select coalesce(sum(points), 0) from public.point_transactions where user_id = me),
     'badges', (select coalesce(jsonb_object_agg(badge_id, earned_at), '{}') from public.user_badges where user_id = me),
-    'mine', (select coalesce(jsonb_agg(to_jsonb(c) order by c.created_at desc), '[]') from (select id, user_id, place_id, audience, caption, created_at from public.checkins where user_id = me order by created_at desc limit 500) c),
-    'theirs', (select coalesce(jsonb_agg(to_jsonb(c) order by c.created_at desc), '[]') from (select id, user_id, place_id, audience, caption, created_at from public.checkins where user_id <> me and audience = 'friends' and private.are_friends(me, user_id) and created_at > now() - interval '30 days' order by created_at desc limit 200) c)
+    'mine', (select coalesce(jsonb_agg(private.post(c.id, me) order by c.created_at desc), '[]') from (select id, created_at from public.checkins where user_id = me order by created_at desc limit 500) c),
+    'theirs', (select coalesce(jsonb_agg(private.post(c.id, me) order by c.created_at desc), '[]') from (select id, created_at from public.checkins where user_id <> me and audience = 'friends' and private.are_friends(me, user_id) and created_at > now() - interval '30 days' order by created_at desc limit 200) c),
+    'notifications', (select coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'kind', n.kind, 'actor', private.card(n.actor), 'place', n.place_id, 'at', n.created_at, 'read', n.read_at is not null) order by n.id desc), '[]') from (select * from public.notifications where user_id = me and (actor is null or not private.is_blocked(me, actor)) order by id desc limit 60) n),
+    'sharing', (select expires_at from private.location_shares where user_id = me and expires_at > now()),
+    'nearby', (select coalesce(jsonb_agg(jsonb_build_object('id', l.user_id, 'lat', l.lat, 'lon', l.lon, 'at', l.updated_at)), '[]') from private.location_shares l where l.user_id <> me and l.expires_at > now() and private.are_friends(me, l.user_id))
   );
 end $$;
 
@@ -222,31 +355,93 @@ $$;
 
 create or replace function public.set_saved(place text, keep boolean) returns void language plpgsql security definer set search_path = '' as $$
 begin
-  if keep then insert into public.saved_places (user_id, place_id) values (private.me(), place) on conflict do nothing;
+  if keep then
+    insert into public.saved_places (user_id, place_id) values (private.me(), place) on conflict do nothing;
+    perform private.award(private.me());
   else delete from public.saved_places where user_id = private.me() and place_id = place; end if;
 end $$;
 
-/** How far someone is towards a badge, counted only from check-ins the server accepted. */
+/** How far someone is towards a badge, counted only from things the server accepted. */
 create or replace function private.badge_value(who uuid, rule jsonb) returns int language sql stable security definer set search_path = '' as $$
-  with v as (select c.id, c.place_id, p.category, c.created_at at time zone 'America/Edmonton' as t, c.created_at from public.checkins c join public.places p on p.id = c.place_id where c.user_id = who)
+  with v as (select c.id, c.place_id, c.photo, p.category, c.created_at at time zone 'America/Edmonton' as t, c.created_at from public.checkins c join public.places p on p.id = c.place_id where c.user_id = who)
   select coalesce(case rule ->> 'kind'
     when 'checkins' then (select count(*) from v)
+    when 'distinct' then (select count(distinct place_id) from v)
     when 'places' then (select count(distinct place_id) from v where category = rule ->> 'category')
-    when 'same_place' then (select max(n) from (select count(*) n from v where category = rule ->> 'category' group by place_id) s)
+    when 'same_place' then (select max(n) from (select count(*) n from v where category = rule ->> 'category' group by place_id) x)
+    when 'place' then (select count(*) from v where place_id = rule ->> 'place')
+    when 'any_of' then (select count(distinct place_id) from v where rule -> 'places' ? place_id)
     when 'days' then (select count(distinct t::date) from v)
     when 'categories' then (select count(distinct category) from v)
     when 'hours' then (select count(*) from v where extract(hour from t) >= (rule ->> 'from')::int and extract(hour from t) < (rule ->> 'to')::int)
+    when 'weekday' then (select count(distinct t::date) from v where rule -> 'days' @> to_jsonb(extract(isodow from t)::int))
+    when 'months' then (select count(distinct t::date) from v where rule -> 'months' @> to_jsonb(extract(month from t)::int))
+    when 'seasons' then (select count(distinct (extract(month from t)::int % 12) / 3) from v)
+    when 'date' then (select count(*) from v where to_char(t, 'MM-DD') = rule ->> 'date')
+    when 'weeks' then (select max(n) from (select count(*) n from (select w, w - 7 * (row_number() over (order by w))::int g from (select distinct date_trunc('week', t)::date w from v) d) x group by g) y)
     when 'company' then (select count(*) from v where exists (select 1 from public.checkins o where o.place_id = v.place_id and o.user_id <> who and o.audience = 'friends' and private.are_friends(who, o.user_id) and o.created_at between v.created_at - interval '3 hours' and v.created_at))
+    when 'photos' then (select count(*) from v where photo is not null)
+    when 'friends' then (select count(*) from public.friendships where who in (a, b))
+    when 'saves' then (select count(*) from public.saved_places where user_id = who)
+    when 'reviews' then (select count(*) from public.reviews where user_id = who and not hidden)
+    when 'tips' then (select count(*) from public.tips where user_id = who and not hidden)
+    when 'helpful' then (select count(*) from public.helpful_votes h join public.tips t on t.id = h.tip_id where t.user_id = who and not t.hidden)
+    when 'comments' then (select count(*) from public.comments m join public.checkins c on c.id = m.checkin_id where m.user_id = who and c.user_id <> who and not m.hidden)
+    when 'likes' then (select count(*) from public.likes l join public.checkins c on c.id = l.checkin_id where l.user_id = who and c.user_id <> who)
+    when 'corrections' then (select count(*) from public.place_corrections where user_id = who and status = 'approved')
+    when 'mayor' then (select count(distinct place_id) from public.mayorships where user_id = who)
   end, 0)::int;
 $$;
 
-create or replace function public.check_in(place text, audience text, caption text) returns jsonb language plpgsql security definer set search_path = '' as $$
+create or replace function private.award(who uuid) returns jsonb language sql security definer set search_path = '' as $$
+  with fresh as (
+    insert into public.user_badges (user_id, badge_id)
+    select who, b.id from public.badges b where not exists (select 1 from public.user_badges u where u.user_id = who and u.badge_id = b.id) and private.badge_value(who, b.rule) >= b.target
+    on conflict do nothing returning badge_id
+  ) select coalesce(jsonb_agg(badge_id), '[]') from fresh;
+$$;
+
+/** Pays once for each collection where every place has been visited. */
+create or replace function private.finish_collections(who uuid) returns int language plpgsql security definer set search_path = '' as $$
+declare c record; total int := 0;
+begin
+  for c in select id from private.collections k where not exists (select 1 from public.point_transactions t where t.user_id = who and t.action = 'collection' and t.place_id = k.id)
+    and not exists (select 1 from unnest(k.place_ids) p where not exists (select 1 from public.checkins v where v.user_id = who and v.place_id = p)) loop
+    total := total + private.pay(who, 'collection', c.id);
+  end loop;
+  return total;
+end $$;
+
+/** Most days checked in over the last 30, at least 3, shared with friends, by people who opted in. Ties stay with the current mayor. */
+create or replace function private.elect(place text) returns void language plpgsql security definer set search_path = '' as $$
+declare best record; now_mayor record;
+begin
+  if not exists (select 1 from public.places p where p.id = place and p.category <> 'stay') then return; end if;
+  select * into now_mayor from public.mayorships m where m.place_id = place and m.ended_at is null;
+  select c.user_id, count(distinct (c.created_at at time zone 'America/Edmonton')::date)::int as days into best
+    from public.checkins c join public.profiles p on p.id = c.user_id
+    where c.place_id = place and c.audience = 'friends' and p.mayor_opt_in and c.created_at > now() - interval '30 days'
+    group by c.user_id having count(distinct (c.created_at at time zone 'America/Edmonton')::date) >= 3
+    order by days desc, (c.user_id is not distinct from now_mayor.user_id) desc, min(c.created_at) limit 1;
+  if best.user_id is not distinct from now_mayor.user_id then
+    update public.mayorships set days = best.days where id = now_mayor.id;
+    return;
+  end if;
+  update public.mayorships set ended_at = now() where id = now_mayor.id;
+  if best.user_id is not null then
+    insert into public.mayorships (place_id, user_id, days) values (place, best.user_id, best.days);
+    perform private.notify(best.user_id, 'mayor', null, place);
+  end if;
+end $$;
+
+create or replace function public.check_in(place text, audience text, caption text, photo text default null) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare me uuid := private.me(); rule text; pts int := 0; won jsonb;
 begin
   perform pg_advisory_xact_lock(hashtextextended(me::text, 0));
   if not exists (select 1 from public.profiles where id = me and username is not null) then raise exception 'Finish your profile first.' using errcode = 'P0001'; end if;
   if audience not in ('friends', 'private') then raise exception 'Choose who can see this.' using errcode = 'P0001'; end if;
   if char_length(trim(caption)) > 140 then raise exception 'Keep it to 140 characters.' using errcode = 'P0001'; end if;
+  if photo is not null and photo !~ ('^' || me || '/[0-9a-f-]{36}\.jpg$') then raise exception 'That photo could not be used.' using errcode = 'P0001'; end if;
   if not exists (select 1 from public.places p where p.id = place and p.check_ins_allowed) then raise exception 'You can''t check in here.' using errcode = 'P0001'; end if;
   if exists (select 1 from private.visits v where v.user_id = me and v.place_id = place and v.at > now() - interval '1 hour') then raise exception 'You already checked in here within the last hour.' using errcode = 'P0001'; end if;
   if (select count(*) from private.visits v where v.user_id = me and v.at > now() - interval '24 hours') >= 20 then raise exception 'That''s a lot of check-ins for one day. Try again tomorrow.' using errcode = 'P0001'; end if;
@@ -257,22 +452,208 @@ begin
     elsif not exists (select 1 from private.visits v where v.user_id = me and v.place_id = place and v.at > now() - interval '20 hours') then rule := 'repeat_check_in'; end if;
   end if;
   insert into private.visits (user_id, place_id) values (me, place);
-  insert into public.checkins (user_id, place_id, audience, caption) values (me, place, check_in.audience, trim(check_in.caption));
+  insert into public.checkins (user_id, place_id, audience, caption, photo) values (me, place, check_in.audience, trim(check_in.caption), check_in.photo);
   if rule is not null then
     select r.points into pts from public.point_rules r where r.action = rule;
     insert into public.point_transactions (user_id, action, place_id, points) values (me, rule, place, pts);
   end if;
-  with fresh as (
-    insert into public.user_badges (user_id, badge_id)
-    select me, b.id from public.badges b where not exists (select 1 from public.user_badges u where u.user_id = me and u.badge_id = b.id) and private.badge_value(me, b.rule) >= b.target
-    on conflict do nothing returning badge_id
-  ) select coalesce(jsonb_agg(badge_id), '[]') into won from fresh;
+  pts := pts + private.finish_collections(me);
+  perform private.elect(place);
+  won := private.award(me);
   return jsonb_build_object('points', pts, 'badges', won);
 end $$;
 
-create or replace function public.delete_check_in(check_in uuid) returns void language sql security definer set search_path = '' as $$
-  delete from public.checkins where id = check_in and user_id = private.me();
+create or replace function public.delete_check_in(check_in uuid) returns void language plpgsql security definer set search_path = '' as $$
+declare at_place text;
+begin
+  delete from public.checkins where id = check_in and user_id = private.me() returning place_id into at_place;
+  if at_place is not null then perform private.elect(at_place); end if;
+end $$;
+
+-- Reviews and tips: you have to have been there. ------------------------------------------------
+create or replace function private.been(who uuid, place text) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from private.visits v where v.user_id = who and v.place_id = place);
 $$;
+
+create or replace function public.save_review(place text, stars int, body text) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me uuid := private.me(); pts int := 0;
+begin
+  if not private.been(me, place) then raise exception 'Check in here first, then review it.' using errcode = 'P0001'; end if;
+  if stars not between 1 and 5 then raise exception 'Choose from 1 to 5 stars.' using errcode = 'P0001'; end if;
+  if char_length(trim(body)) not between 10 and 600 then raise exception 'Write between 10 and 600 characters.' using errcode = 'P0001'; end if;
+  insert into public.reviews (user_id, place_id, stars, body) values (me, place, save_review.stars, trim(save_review.body))
+    on conflict (user_id, place_id) do update set stars = excluded.stars, body = excluded.body, created_at = now();
+  if not exists (select 1 from public.point_transactions t where t.user_id = me and t.action = 'review' and t.place_id = place) then pts := private.pay(me, 'review', place); end if;
+  return jsonb_build_object('points', pts, 'badges', private.award(me));
+end $$;
+
+create or replace function public.delete_review(place text) returns void language sql security definer set search_path = '' as $$
+  delete from public.reviews where user_id = private.me() and place_id = place and not hidden;
+$$;
+
+create or replace function public.add_tip(place text, body text) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me uuid := private.me(); pts int := 0;
+begin
+  if not private.been(me, place) then raise exception 'Check in here first, then leave a tip.' using errcode = 'P0001'; end if;
+  if char_length(trim(body)) not between 5 and 200 then raise exception 'Write between 5 and 200 characters.' using errcode = 'P0001'; end if;
+  if (select count(*) from public.tips t where t.user_id = me and t.place_id = place) >= 3 then raise exception 'Three tips per place is the limit. Remove one first.' using errcode = 'P0001'; end if;
+  insert into public.tips (user_id, place_id, body) values (me, place, trim(add_tip.body));
+  if not exists (select 1 from public.point_transactions t where t.user_id = me and t.action = 'tip' and t.place_id = place) then pts := private.pay(me, 'tip', place); end if;
+  return jsonb_build_object('points', pts, 'badges', private.award(me));
+end $$;
+
+create or replace function public.delete_tip(tip uuid) returns void language sql security definer set search_path = '' as $$
+  delete from public.tips where id = tip and user_id = private.me() and not hidden;
+$$;
+
+create or replace function public.set_helpful(tip uuid, helpful boolean) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := private.me(); t record;
+begin
+  select * into t from public.tips where id = tip and not hidden;
+  if t.id is null or t.user_id = me or private.is_blocked(me, t.user_id) then return; end if;
+  if not helpful then delete from public.helpful_votes where tip_id = tip and user_id = me; return; end if;
+  insert into public.helpful_votes (tip_id, user_id) values (tip, me) on conflict do nothing;
+  /* Paid once per voter and tip, even if the vote is taken back and given again. */
+  if found and not exists (select 1 from public.point_transactions x where x.user_id = t.user_id and x.action = 'helpful' and x.place_id = tip || ':' || me) then
+    perform private.pay(t.user_id, 'helpful', tip || ':' || me);
+    perform private.notify(t.user_id, 'helpful', me, t.place_id);
+    perform private.award(t.user_id);
+  end if;
+end $$;
+
+/** Public page for one place. Visitors may read it. People who blocked each other don't see each other's words. */
+create or replace function public.place_page(place text) returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'reviews', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'mine', r.user_id is not distinct from auth.uid(), 'by', private.card(r.user_id) - 'username' - 'bio' - 'id', 'stars', r.stars, 'text', r.body, 'at', r.created_at) order by r.created_at desc), '[]') from (select * from public.reviews where place_id = place and not hidden and (auth.uid() is null or not private.is_blocked(auth.uid(), user_id)) order by created_at desc limit 100) r),
+    'tips', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'mine', t.user_id is not distinct from auth.uid(), 'by', private.card(t.user_id) - 'username' - 'bio' - 'id', 'text', t.body, 'at', t.created_at, 'helpful', (select count(*) from public.helpful_votes h where h.tip_id = t.id), 'voted', exists (select 1 from public.helpful_votes h where h.tip_id = t.id and h.user_id = auth.uid())) order by (select count(*) from public.helpful_votes h where h.tip_id = t.id) desc, t.created_at desc), '[]') from (select * from public.tips where place_id = place and not hidden and (auth.uid() is null or not private.is_blocked(auth.uid(), user_id)) order by created_at desc limit 100) t),
+    'mayor', (select jsonb_build_object('mine', m.user_id is not distinct from auth.uid(), 'by', private.card(m.user_id) - 'username' - 'bio' - 'id', 'days', m.days, 'since', m.since) from public.mayorships m join public.profiles p on p.id = m.user_id where m.place_id = place and m.ended_at is null and p.mayor_opt_in and (auth.uid() is null or not private.is_blocked(auth.uid(), m.user_id))),
+    'been', auth.uid() is not null and private.been(auth.uid(), place),
+    'my_days', (select count(distinct (c.created_at at time zone 'America/Edmonton')::date) from public.checkins c where c.place_id = place and c.user_id = auth.uid() and c.audience = 'friends' and c.created_at > now() - interval '30 days'));
+$$;
+
+create or replace function public.ratings() returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_object_agg(place_id, jsonb_build_object('stars', stars, 'count', n)), '{}') from (select place_id, round(avg(stars), 1) stars, count(*) n from public.reviews where not hidden group by place_id) r;
+$$;
+
+-- Likes and comments: only on check-ins you may see. ------------------------------------------------
+create or replace function public.set_liked(check_in uuid, liked boolean) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := private.me(); c record;
+begin
+  if not private.may_see(me, check_in) then return; end if;
+  if not liked then delete from public.likes where checkin_id = check_in and user_id = me; return; end if;
+  insert into public.likes (checkin_id, user_id) values (check_in, me) on conflict do nothing;
+  if found then
+    select * into c from public.checkins where id = check_in;
+    perform private.notify(c.user_id, 'like', me, c.place_id);
+    perform private.award(me);
+  end if;
+end $$;
+
+create or replace function public.add_comment(check_in uuid, body text) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := private.me(); c record;
+begin
+  if not private.may_see(me, check_in) then raise exception 'That check-in is no longer there.' using errcode = 'P0001'; end if;
+  if char_length(trim(body)) not between 1 and 200 then raise exception 'Write up to 200 characters.' using errcode = 'P0001'; end if;
+  if (select count(*) from public.comments m where m.user_id = me and m.created_at > now() - interval '1 hour') >= 30 then raise exception 'Slow down a little. Try again soon.' using errcode = 'P0001'; end if;
+  insert into public.comments (checkin_id, user_id, body) values (check_in, me, trim(add_comment.body));
+  select * into c from public.checkins where id = check_in;
+  perform private.notify(c.user_id, 'comment', me, c.place_id);
+  perform private.award(me);
+end $$;
+
+/** Yours, or anyone's on your own check-in. */
+create or replace function public.delete_comment(comment uuid) returns void language sql security definer set search_path = '' as $$
+  delete from public.comments m where m.id = comment and (m.user_id = private.me() or exists (select 1 from public.checkins c where c.id = m.checkin_id and c.user_id = private.me()));
+$$;
+
+-- Settings, notifications, location ------------------------------------------------
+create or replace function public.mark_read() returns void language sql security definer set search_path = '' as $$
+  update public.notifications set read_at = now() where user_id = private.me() and read_at is null;
+$$;
+
+create or replace function public.save_settings(mayor boolean, mute text[]) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := private.me(); m record;
+begin
+  update public.profiles set mayor_opt_in = mayor, muted = array(select unnest(mute) intersect select unnest('{request,accepted,like,comment,helpful,mayor,correction}'::text[])) where id = me;
+  if not mayor then for m in select place_id from public.mayorships where user_id = me and ended_at is null loop perform private.elect(m.place_id); end loop; end if;
+end $$;
+
+/** Friends only, rounded to about 100 metres, for 15 minutes to 4 hours. */
+create or replace function public.share_location(lat double precision, lon double precision, minutes int) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := private.me();
+begin
+  if minutes not in (15, 60, 240) then raise exception 'Choose how long to share.' using errcode = 'P0001'; end if;
+  if lat not between 53.9 and 54.5 or lon not between -114.5 and -113.2 then raise exception 'You can only share from around Westlock.' using errcode = 'P0001'; end if;
+  delete from private.location_shares where expires_at < now();
+  insert into private.location_shares (user_id, lat, lon, expires_at) values (me, round(share_location.lat::numeric, 3), round(share_location.lon::numeric, 3), now() + make_interval(mins => minutes))
+    on conflict (user_id) do update set lat = excluded.lat, lon = excluded.lon, updated_at = now(), expires_at = excluded.expires_at;
+end $$;
+create or replace function public.stop_sharing() returns void language sql security definer set search_path = '' as $$
+  delete from private.location_shares where user_id = private.me() or expires_at < now();
+$$;
+
+-- Corrections, reports and moderation ------------------------------------------------
+create or replace function public.suggest_correction(place text, body text) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := private.me();
+begin
+  if (select count(*) from public.place_corrections c where c.user_id = me and c.created_at > now() - interval '24 hours') >= 10 then raise exception 'You''ve sent a lot today. Try again tomorrow.' using errcode = 'P0001'; end if;
+  if char_length(trim(body)) not between 5 and 500 then raise exception 'Tell us what''s wrong, in up to 500 characters.' using errcode = 'P0001'; end if;
+  insert into public.place_corrections (user_id, place_id, body) values (me, place, trim(suggest_correction.body));
+end $$;
+
+/** Anything reported by three different people is hidden until a moderator looks. */
+create or replace function public.report_content(kind text, target uuid, reason text) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := private.me(); owner uuid;
+begin
+  if (select count(*) from public.reports where reporter = me and created_at > now() - interval '24 hours') >= 10 then raise exception 'You''ve sent a lot of reports today. Try again tomorrow.' using errcode = 'P0001'; end if;
+  if char_length(trim(reason)) not between 3 and 500 then raise exception 'Tell us what happened, in up to 500 characters.' using errcode = 'P0001'; end if;
+  owner := case kind when 'review' then (select user_id from public.reviews where id = target) when 'tip' then (select user_id from public.tips where id = target)
+    when 'comment' then (select m.user_id from public.comments m where m.id = target and private.may_see(me, m.checkin_id)) when 'check_in' then (select c.user_id from public.checkins c where c.id = target and private.may_see(me, c.id)) end;
+  if owner is null then return; end if;
+  if exists (select 1 from public.reports r where r.reporter = me and r.target = report_content.target) then return; end if;
+  insert into public.reports (reporter, reported, kind, target, reason) values (me, owner, report_content.kind, report_content.target, trim(report_content.reason));
+  if (select count(distinct r.reporter) from public.reports r where r.target = report_content.target and r.status = 'open') >= 3 then perform private.hide(kind, target); end if;
+end $$;
+
+create or replace function private.hide(kind text, target uuid) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if kind = 'review' then update public.reviews set hidden = true where id = target;
+  elsif kind = 'tip' then update public.tips set hidden = true where id = target;
+  elsif kind = 'comment' then update public.comments set hidden = true where id = target;
+  elsif kind = 'check_in' then update public.checkins set audience = 'private' where id = target; end if;
+end $$;
+
+create or replace function private.moderator() returns uuid language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from private.moderators where user_id = private.me()) then raise exception 'Moderators only' using errcode = '42501'; end if;
+  return auth.uid();
+end $$;
+
+create or replace function public.mod_queue() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform private.moderator();
+  return jsonb_build_object(
+    'reports', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'kind', r.kind, 'reason', r.reason, 'at', r.created_at, 'about', private.card(r.reported), 'text', case r.kind when 'review' then (select body from public.reviews where id = r.target) when 'tip' then (select body from public.tips where id = r.target) when 'comment' then (select body from public.comments where id = r.target) when 'check_in' then (select caption from public.checkins where id = r.target) end) order by r.created_at), '[]') from public.reports r where r.status = 'open'),
+    'corrections', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'place', c.place_id, 'text', c.body, 'at', c.created_at) order by c.created_at), '[]') from public.place_corrections c where c.status = 'open'));
+end $$;
+
+create or replace function public.mod_resolve(kind text, item uuid, accept boolean) returns void language plpgsql security definer set search_path = '' as $$
+declare r record; c record;
+begin
+  perform private.moderator();
+  if kind = 'report' then
+    update public.reports set status = 'closed' where id = item and status = 'open' returning * into r;
+    if r.id is null then return; end if;
+    if accept then perform private.hide(r.kind, r.target); update public.reports set status = 'closed' where target = r.target; end if;
+  elsif kind = 'correction' then
+    update public.place_corrections set status = case when accept then 'approved' else 'declined' end where id = item and status = 'open' returning * into c;
+    if c.id is not null and accept and c.user_id is not null then
+      perform private.pay(c.user_id, 'correction', c.place_id);
+      perform private.notify(c.user_id, 'correction', null, c.place_id);
+      perform private.award(c.user_id);
+    end if;
+  end if;
+end $$;
 
 create or replace function public.badge_progress() returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_object_agg(id, least(target, private.badge_value(private.me(), rule))) from public.badges;
@@ -291,6 +672,7 @@ begin
     return;
   end if;
   insert into public.friend_requests (from_id, to_id) values (me, them) on conflict do nothing;
+  if found then perform private.notify(them, 'request', me); end if;
 end $$;
 
 create or replace function public.answer_friend_request(sender uuid, accept boolean) returns void language plpgsql security definer set search_path = '' as $$
@@ -300,6 +682,9 @@ begin
   if not found then raise exception 'That request is no longer there.' using errcode = 'P0001'; end if;
   if accept and not private.is_blocked(me, sender) then
     insert into public.friendships (a, b) values (least(me, sender), greatest(me, sender)) on conflict do nothing;
+    perform private.notify(sender, 'accepted', me);
+    perform private.award(me);
+    perform private.award(sender);
   end if;
 end $$;
 
@@ -334,6 +719,12 @@ create or replace function public.export_my_data() returns jsonb language sql st
     'saved_places', (select coalesce(jsonb_agg(place_id), '[]') from public.saved_places where user_id = private.me()),
     'points', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.point_transactions t where user_id = private.me()),
     'badges', (select coalesce(jsonb_agg(to_jsonb(b)), '[]') from public.user_badges b where user_id = private.me()),
+    'reviews', (select coalesce(jsonb_agg(to_jsonb(r)), '[]') from public.reviews r where user_id = private.me()),
+    'tips', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.tips t where user_id = private.me()),
+    'comments', (select coalesce(jsonb_agg(to_jsonb(m)), '[]') from public.comments m where user_id = private.me()),
+    'likes', (select coalesce(jsonb_agg(checkin_id), '[]') from public.likes where user_id = private.me()),
+    'mayorships', (select coalesce(jsonb_agg(to_jsonb(m)), '[]') from public.mayorships m where user_id = private.me()),
+    'shared_location', (select to_jsonb(l) from private.location_shares l where user_id = private.me()),
     'reports_you_sent', (select coalesce(jsonb_agg(to_jsonb(r) - 'reported'), '[]') from public.reports r where reporter = private.me()));
 $$;
 
@@ -345,7 +736,7 @@ $$;
 -- Only signed-in people may call these, and nobody may call the helpers directly.
 do $$ declare f record; begin
   for f in select p.oid::regprocedure as sig, n.nspname, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'private' or (n.nspname = 'public' and p.proname in ('my_state','save_profile','finish_onboarding','set_saved','check_in','delete_check_in','badge_progress','send_friend_request','answer_friend_request','remove_friend','set_blocked','report_person','export_my_data','delete_my_account')) loop
+    where n.nspname = 'private' or (n.nspname = 'public' and p.proname in ('my_state','save_profile','finish_onboarding','set_saved','check_in','delete_check_in','badge_progress','send_friend_request','answer_friend_request','remove_friend','set_blocked','report_person','export_my_data','delete_my_account','save_review','delete_review','add_tip','delete_tip','set_helpful','place_page','ratings','set_liked','add_comment','delete_comment','mark_read','save_settings','share_location','stop_sharing','suggest_correction','report_content','mod_queue','mod_resolve')) loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.nspname = 'public' then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;
@@ -353,3 +744,25 @@ end $$;
 -- The check-in policy needs this one helper.
 grant usage on schema private to authenticated;
 grant execute on function private.are_friends(uuid, uuid) to authenticated;
+-- Visitors may read a place's public page and ratings.
+grant execute on function public.place_page(text), public.ratings() to anon;
+
+-- Photos: a private bucket. You add to your own folder; friends see photos on check-ins you share.
+create or replace function private.may_see_photo(file text) returns boolean language sql stable security definer set search_path = '' as $$
+  select split_part(file, '/', 1) = auth.uid()::text or exists (select 1 from public.checkins c where c.photo = file and private.may_see(auth.uid(), c.id));
+$$;
+create or replace function private.photo_room() returns boolean language sql volatile security definer set search_path = '' as $$
+  select count(*) < 300 and count(*) filter (where created_at > now() - interval '24 hours') < 20 from storage.objects where bucket_id = 'photos' and split_part(name, '/', 1) = auth.uid()::text;
+$$;
+revoke all on function private.photo_room() from public, anon;
+grant execute on function private.photo_room() to authenticated;
+revoke all on function private.may_see_photo(text) from public, anon;
+grant execute on function private.may_see_photo(text) to authenticated;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('photos', 'photos', false, 1048576, '{image/jpeg}')
+  on conflict (id) do update set public = false, file_size_limit = 1048576, allowed_mime_types = '{image/jpeg}';
+drop policy if exists "around: see allowed photos" on storage.objects;
+drop policy if exists "around: add own photos" on storage.objects;
+drop policy if exists "around: remove own photos" on storage.objects;
+create policy "around: see allowed photos" on storage.objects for select to authenticated using (bucket_id = 'photos' and private.may_see_photo(name));
+create policy "around: add own photos" on storage.objects for insert to authenticated with check (bucket_id = 'photos' and name ~ ('^' || (select auth.uid()) || '/[0-9a-f-]{36}\.jpg$') and private.photo_room());
+create policy "around: remove own photos" on storage.objects for delete to authenticated using (bucket_id = 'photos' and split_part(name, '/', 1) = (select auth.uid())::text);

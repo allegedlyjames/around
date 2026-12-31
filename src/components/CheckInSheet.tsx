@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { AppError } from '../api'
 import type { Audience, BadgeDefinition, Place } from '../data/types'
 import { go } from '../router'
 import { useApp } from '../state'
 import { BadgeArt } from './BadgeArt'
+import { Icon } from './Icons'
 import { listNames, SignInCard } from './cards'
 import { Cover } from './Photo'
 import { AvatarStack, Button, Segmented, Sheet } from './ui'
@@ -17,6 +18,14 @@ export function CheckInSheet({ place, onClose }: { place: Place; onClose: () => 
   const [audience, setAudience] = useState<Audience>(app.friends.length ? 'friends' : 'private')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
+  const [photo, setPhoto] = useState<File | null>(null)
+  const [preview, setPreview] = useState('')
+  useEffect(() => {
+    if (!photo) return setPreview('')
+    const url = URL.createObjectURL(photo)
+    setPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [photo])
   const [won, setWon] = useState<{ points: number; badges: BadgeDefinition[] } | null>(null)
   const people = app.peopleAt(place.id)
 
@@ -57,7 +66,7 @@ export function CheckInSheet({ place, onClose }: { place: Place; onClose: () => 
   const send = async () => {
     setBusy(true)
     setProblem('')
-    try { setWon(await app.checkIn(place.id, audience, caption)) } catch (e) { setProblem(e instanceof AppError && e.message !== 'signed-out' ? e.message : 'Sign in again, then check in.') }
+    try { setWon(await app.checkIn(place.id, audience, caption, photo)) } catch (e) { setProblem(e instanceof AppError && e.message !== 'signed-out' ? e.message : 'Sign in again, then check in.') }
     setBusy(false)
   }
 
@@ -75,10 +84,21 @@ export function CheckInSheet({ place, onClose }: { place: Place; onClose: () => 
         <textarea id="caption" rows={2} maxLength={MAX} value={caption} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setCaption(e.target.value)} className="mt-1.5 block w-full resize-none rounded-control border border-muted bg-surface p-3" />
         <p className="mt-1 text-right text-small text-muted">{MAX - caption.length} left</p>
       </div>
+      {preview ? (
+        <div className="relative overflow-hidden rounded-card">
+          <img src={preview} alt="The photo you picked" className="max-h-56 w-full object-cover" />
+          <button type="button" onClick={() => setPhoto(null)} className="absolute top-2 right-2 min-h-11 rounded-control bg-surface px-3 text-small font-semibold shadow-float">Remove photo</button>
+        </div>
+      ) : (
+        <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-control border border-dashed border-muted px-3 font-semibold text-action focus-within:outline-2 focus-within:outline-accent">
+          <Icon name="camera" size={22} />Add a photo
+          <input type="file" accept="image/*" aria-label="Add a photo" className="sr-only" onChange={(e: ChangeEvent<HTMLInputElement>) => setPhoto(e.target.files?.[0] ?? null)} />
+        </label>
+      )}
       <div>
         <p className="mb-1.5 font-semibold">Who can see this?</p>
         <Segmented label="Who can see this?" value={audience} onChange={setAudience} options={[{ value: 'friends', label: 'Friends' }, { value: 'private', label: 'Only me' }]} />
-        <p className="mt-2 text-small text-muted">Check in while you're there. Your phone's location isn't sent.</p>
+        <p className="mt-2 text-small text-muted">Check in while you're there. Your phone's location isn't sent, and hidden location details are removed from photos.</p>
       </div>
       {problem && <p role="alert" className="rounded-control bg-canvas p-3 font-semibold text-danger">{problem}</p>}
       <Button block disabled={busy} onClick={() => void send()}>{busy ? 'Checking in…' : 'Check in'}</Button>

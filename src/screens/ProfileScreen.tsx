@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { rpc } from '../api'
+import { removeAllPhotos, rpc } from '../api'
 import { Screen } from '../components/AppShell'
 import { BadgeArt } from '../components/BadgeArt'
 import { Mark } from '../components/Brand'
@@ -16,6 +16,7 @@ import type { Place } from '../data/types'
 import { back, go, useScrollMemory } from '../router'
 import { useApp } from '../state'
 import { Field, ProfileForm } from './Account'
+import { LevelCard, Settings } from './Settings'
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const row = 'flex min-h-14 w-full items-center justify-between px-4 text-left font-semibold active:bg-canvas'
@@ -40,14 +41,14 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
   const [problem, setProblem] = useState('')
   const erase = async () => {
     setBusy(true)
-    try { await rpc('delete_my_account') } catch { setBusy(false); return setProblem("Your account wasn't deleted. Check your connection and try again.") }
+    try { if (me) await removeAllPhotos(me.id); await rpc('delete_my_account') } catch { setBusy(false); return setProblem("Your account wasn't deleted. Check your connection and try again.") }
     await signOut()
     say('Your account is deleted')
     go('map')
   }
   return (
     <Sheet title="Delete your account?" onClose={onClose}>
-      <p>This removes your profile, check-ins, friends, points and badges straight away. It can't be undone.</p>
+      <p>This removes your profile, check-ins, friends, photos, reviews, points and badges straight away. It can't be undone.</p>
       <Field label="Type your username to confirm" autoCapitalize="none" autoComplete="off" value={typed} hint={me?.username ?? ''} onChange={(e: ChangeEvent<HTMLInputElement>) => setTyped(e.target.value)} />
       {problem && <p role="alert" className="font-semibold text-danger">{problem}</p>}
       <Button block variant="danger" disabled={busy || typed.trim().toLowerCase() !== me?.username} onClick={() => void erase()}>{busy ? 'Deleting…' : 'Delete my account'}</Button>
@@ -87,6 +88,8 @@ export function ProfileScreen() {
         </div>
       </header>
 
+      <LevelCard points={points} />
+
       <button type="button" onClick={() => go('passport')} className="map-night relative block h-48 w-full overflow-hidden rounded-card bg-brand text-left text-on-brand">
         <span className="absolute inset-0 opacity-70"><MiniMap places={[]} centre={{ x: -330, y: -200 }} zoom={0.4} label="" /></span>
         <span className="absolute inset-0 flex flex-col justify-between p-4">
@@ -107,6 +110,8 @@ export function ProfileScreen() {
 
       {blocked.length > 0 && <section><Heading>Blocked people</Heading><Card className="divide-y divide-line">{blocked.map((p) => <div key={p.id} className="flex min-h-14 items-center justify-between gap-3 px-4"><span className="font-semibold">{nameOf(p)}</span><button type="button" onClick={() => void act(() => rpc('set_blocked', { person: p.id, block: false }), `${nameOf(p)} unblocked`)} className="min-h-11 font-semibold text-action">Unblock</button></div>)}</Card></section>}
 
+      <Settings />
+      {me.moderator && <Button block variant="secondary" onClick={() => go('moderation')}>Open moderation</Button>}
       <About />
       <section>
         <Heading>Account</Heading>

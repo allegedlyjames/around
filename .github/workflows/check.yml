@@ -28,7 +28,7 @@ jobs:
         run: |
           node scripts/build-setup.mjs && git diff --exit-code supabase/setup.sql
           for f in supabase/test-stub.sql supabase/setup.sql supabase/test.sql; do psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f "$f"; done
-      - name: Offline and security headers, in a real browser
+      - name: Offline and security policy, in a real browser
         run: |
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --no-save playwright >/dev/null
           node scripts/smoke.mjs

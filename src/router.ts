@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 /* Screens live in the address (#map, #place-kerris) so links and the phone's Back button work. */
-const screens = ['map', 'explore', 'check-in', 'friends', 'activity', 'badges', 'profile', 'passport', 'sign-in', 'sign-up', 'forgot', 'privacy', 'terms', 'help'] as const
+const screens = ['map', 'explore', 'check-in', 'friends', 'activity', 'badges', 'profile', 'passport', 'sign-in', 'sign-up', 'forgot', 'notifications', 'moderation', 'privacy', 'terms', 'help'] as const
 const details = ['place', 'friend', 'collection'] as const
 export type Screen = (typeof screens)[number]
 export type Detail = (typeof details)[number]

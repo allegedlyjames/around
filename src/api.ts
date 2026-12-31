@@ -115,7 +115,62 @@ export const forgot = (email: string) => call(`/auth/v1/recover?redirect_to=${ho
 export const setPassword = async (password: string) => call('/auth/v1/user', { password }, 'PUT', await token())
 export async function signOut() {
   try { await call('/auth/v1/logout?scope=local', undefined, 'POST', await token()) } catch { /* Leaving still works offline. */ }
-  keep(null)
+  forgetSession()
 }
-export const forgetSession = () => keep(null)
+export function forgetSession() {
+  keep(null)
+  for (const url of opened.values()) url.then((u) => URL.revokeObjectURL(u), () => undefined)
+  opened.clear()
+}
+/** For things visitors may read too. Uses the session when there is one, so blocked people stay hidden. */
+export const visit = async <T,>(name: string, args: Record<string, unknown> = {}) => call<T>(`/rest/v1/rpc/${name}`, args, 'POST', hasSession() ? await token() : undefined)
+
+/* Check-in photos live in a private bucket, so they are fetched with the session and never have a public address. */
+const FILES = '/storage/v1/object'
+async function file(path: string, init: RequestInit) {
+  const access = await token()
+  let res: Response
+  try { res = await fetch(URL_ + path, { ...init, headers: { apikey: KEY, Authorization: `Bearer ${access}`, ...init.headers } }) } catch { throw new AppError("The photo couldn't be sent or loaded. Check your connection.") }
+  if (!res.ok) throw new AppError('That photo could not be used. Try another one, or check in without it.')
+  return res
+}
+export async function uploadPhoto(user: string, photo: Blob) {
+  const path = `${user}/${crypto.randomUUID()}.jpg`
+  await file(`${FILES}/photos/${path}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: photo })
+  return path
+}
+export const removePhotos = (paths: string[]) => file(`${FILES}/photos`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: paths }) })
+export async function removeAllPhotos(user: string) {
+  for (let i = 0; i < 5; i += 1) {
+    const res = await file(`${FILES}/list/photos`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix: user, limit: 100 }) })
+    const names = ((await res.json()) as { name: string }[]).map((f) => `${user}/${f.name}`)
+    if (!names.length) return
+    await removePhotos(names)
+  }
+}
+const opened = new Map<string, Promise<string>>()
+export function openPhoto(path: string): Promise<string> {
+  let url = opened.get(path)
+  if (!url) {
+    url = file(`${FILES}/authenticated/photos/${path}`, {}).then((r) => r.blob()).then((b) => URL.createObjectURL(b))
+    url.catch(() => opened.delete(path))
+    opened.set(path, url)
+  }
+  return url
+}
+/** Redraws a picture at a sensible size. Redrawing also drops hidden details such as where it was taken. */
+export async function shrink(source: File): Promise<Blob> {
+  try {
+    const image = await createImageBitmap(source, { imageOrientation: 'from-image' })
+    const k = Math.min(1, 1280 / Math.max(image.width, image.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(image.width * k)
+    canvas.height = Math.round(image.height * k)
+    canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>((done) => { canvas.toBlob(done, 'image/jpeg', 0.8) })
+    if (blob && blob.size < 1_000_000) return blob
+  } catch { /* handled below */ }
+  throw new AppError("That picture can't be used here. Try a different one.")
+}
+
 export const rpc = async <T,>(name: string, args: Record<string, unknown> = {}) => call<T>(`/rest/v1/rpc/${name}`, args, 'POST', await token())

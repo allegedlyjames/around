@@ -14,8 +14,8 @@ export interface Place {
   lon: number
   /** approximate: placed along the street from its address, within about a block. */
   pin: 'exact' | 'approximate'
-  /** official: from the owner or the Town. mapped: OpenStreetMap. listed: a public listing only. */
-  status: 'official' | 'mapped' | 'listed'
+  /** official: from the owner or the Town. mapped: OpenStreetMap. listed: a public listing only. local: confirmed open by the around team in Westlock. */
+  status: 'official' | 'mapped' | 'listed' | 'local'
   source: string
   checked: string
   /** Illustrative only. Never a photo of this place. */
@@ -60,7 +60,15 @@ export interface CheckIn {
   at: string
   audience: Audience
   caption: string
+  /** Path in private storage. Only the person and the friends who can see the check-in may open it. */
+  photo: string | null
+  likes: number
+  liked: boolean
+  comments: Comment[]
 }
+
+export interface Author { name: string | null; look: number }
+export interface Comment { id: string; mine: boolean; by: Author; text: string; at: string }
 
 export interface Collection {
   id: string
@@ -71,30 +79,28 @@ export interface Collection {
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 export type BadgeShape = 'round' | 'hex' | 'arch' | 'shield' | 'diamond' | 'scallop' | 'octagon' | 'pennant' | 'ticket' | 'crest' | 'drop'
-export type BadgeScene =
-  | 'map' | 'coffee' | 'trail' | 'museum' | 'weather' | 'hockey' | 'tip' | 'cheers' | 'ramen'
-  | 'sunrise' | 'legend' | 'circle' | 'market' | 'owl' | 'books'
 
-/** How a badge is earned. 'server' badges wait for features that aren't open yet. */
-export type BadgeRule =
-  | { kind: 'checkins'; target: number }
-  | { kind: 'places'; category: CategoryId; target: number }
-  | { kind: 'same_place'; category: CategoryId; target: number }
-  | { kind: 'days'; target: number }
-  | { kind: 'categories'; target: number }
-  | { kind: 'hours'; from: number; to: number; target: number }
-  | { kind: 'company'; target: number }
-  | { kind: 'server'; target: number }
+/** How a badge is earned. The server counts; see private.badge_value in supabase/schema.sql. */
+export type BadgeRule = { target: number } & (
+  | { kind: 'checkins' | 'distinct' | 'days' | 'weeks' | 'categories' | 'seasons' | 'company' | 'photos' | 'friends' | 'saves' | 'reviews' | 'tips' | 'helpful' | 'comments' | 'likes' | 'corrections' | 'mayor' }
+  | { kind: 'places' | 'same_place'; category: CategoryId }
+  | { kind: 'place'; place: string }
+  | { kind: 'any_of'; places: string[] }
+  | { kind: 'hours'; from: number; to: number }
+  | { kind: 'weekday'; days: number[] }
+  | { kind: 'months'; months: number[] }
+  | { kind: 'date'; date: string }
+)
 
 export interface BadgeDefinition {
   id: string
   name: string
   description: string
   unlock: string
-  category: 'Firsts' | 'Exploration' | 'Food and drink' | 'Outdoors' | 'Culture' | 'Community' | 'Rare finds'
+  category: 'Firsts' | 'Exploration' | 'Coming back' | 'Seasons' | 'Food and drink' | 'Shops' | 'Outdoors' | 'Recreation' | 'Culture' | 'Community' | 'Rare finds'
   rarity: Rarity
   hidden?: boolean
   shape: BadgeShape
-  scene: BadgeScene
+  scene: string
   rule: BadgeRule
 }

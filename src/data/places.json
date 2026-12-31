@@ -64,7 +64,7 @@
   "lat": 54.154358,
   "lon": -113.850687,
   "pin": "approximate",
-  "status": "listed",
+  "status": "local",
   "source": "https://www.bbb.org/ca/ab/barrhead/category/restaurants",
   "checked": "2026-12-31"
  },
@@ -79,7 +79,7 @@
   "lat": 54.163539,
   "lon": -113.849613,
   "pin": "approximate",
-  "status": "listed",
+  "status": "local",
   "source": "https://www.restaurantji.com/ab/westlock/",
   "checked": "2026-12-31"
  },
@@ -94,7 +94,7 @@
   "lat": 54.154376,
   "lon": -113.860719,
   "pin": "approximate",
-  "status": "listed",
+  "status": "local",
   "source": "https://www.restaurantji.com/ab/westlock/",
   "checked": "2026-12-31",
   "photo": "noodles"
@@ -110,7 +110,7 @@
   "lat": 54.151861,
   "lon": -113.829565,
   "pin": "approximate",
-  "status": "listed",
+  "status": "local",
   "source": "https://bostonpizza.com/westlock",
   "checked": "2026-12-31",
   "website": "https://bostonpizza.com/westlock"

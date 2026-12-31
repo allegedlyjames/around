@@ -1,18 +1,22 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { AppError, arrival, forgetSession, hasSession, rpc, signOut as endSession } from './api'
+import { accountsReady, AppError, arrival, forgetSession, hasSession, removePhotos, rpc, shrink, signOut as endSession, uploadPhoto, visit } from './api'
 import { badges } from './data/badges'
-import type { Audience, BadgeDefinition, CheckIn, Person } from './data/types'
+import type { Audience, BadgeDefinition, CheckIn, Comment, Person } from './data/types'
 
 export const NAME_MAX = 24
 export const BIO_MAX = 80
 export const RECENT_MINUTES = 180
 
-export interface Me extends Person { onboarded: boolean; adult: boolean; joined: string }
-interface Row { id: string; user_id: string; place_id: string; audience: Audience; caption: string; created_at: string }
-interface Remote { profile: Me; saved: string[]; friends: Person[]; incoming: Person[]; blocked: Person[]; points: number; badges: Record<string, string>; mine: Row[]; theirs: Row[] }
+export interface Me extends Person { onboarded: boolean; adult: boolean; joined: string; mayor_opt_in: boolean; muted: string[]; moderator: boolean }
+export type NoticeKind = 'request' | 'accepted' | 'like' | 'comment' | 'helpful' | 'mayor' | 'correction'
+export interface Notice { id: number; kind: NoticeKind; actor: Person | null; place: string | null; at: string; read: boolean }
+export interface Spot { id: string; lat: number; lon: number; at: string }
+export interface Rating { stars: number; count: number }
+interface Row { id: string; user_id: string; place_id: string; audience: Audience; caption: string; created_at: string; photo: string | null; likes: number; liked: boolean; comments: Comment[] }
+interface Remote { profile: Me; saved: string[]; friends: Person[]; incoming: Person[]; blocked: Person[]; points: number; badges: Record<string, string>; mine: Row[]; theirs: Row[]; notifications: Notice[]; sharing: string | null; nearby: Spot[] }
 
-const toCheckIn = (r: Row): CheckIn => ({ id: r.id, personId: r.user_id, placeId: r.place_id, at: r.created_at, audience: r.audience, caption: r.caption })
+const toCheckIn = (r: Row): CheckIn => ({ id: r.id, personId: r.user_id, placeId: r.place_id, at: r.created_at, audience: r.audience, caption: r.caption, photo: r.photo, likes: r.likes, liked: r.liked, comments: r.comments })
 
 export const minutesSince = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60_000))
 export function timeAgo(iso: string): string {
@@ -39,13 +43,22 @@ interface AppState {
   earned: Record<string, string>
   checkIns: CheckIn[]
   feed: CheckIn[]
+  notices: Notice[]
+  unread: number
+  /** When your location stops being shared, or null. */
+  sharing: string | null
+  nearby: Spot[]
+  ratings: Record<string, Rating>
+  loadRatings: () => Promise<void>
   person: (id: string) => Person | undefined
   peopleAt: (placeId: string) => Person[]
   refresh: () => Promise<void>
   /** Runs a change on the server, reloads, and reports any problem. Resolves false if it failed. */
   act: (work: () => Promise<unknown>, done?: string) => Promise<boolean>
   toggleSaved: (placeId: string) => void
-  checkIn: (placeId: string, audience: Audience, caption: string) => Promise<{ points: number; badges: BadgeDefinition[] }>
+  like: (item: CheckIn) => void
+  removeCheckIn: (item: CheckIn) => Promise<boolean>
+  checkIn: (placeId: string, audience: Audience, caption: string, photo: File | null) => Promise<{ points: number; badges: BadgeDefinition[] }>
   signOut: () => Promise<void>
   toast: string | null
   say: (message: string) => void
@@ -58,7 +71,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AppState['status']>(() => (arrival === 'recovery' ? 'recovery' : hasSession() ? 'starting' : 'guest'))
   const [problem, setProblem] = useState('')
   const [toast, setToast] = useState<string | null>(null)
+  const [ratings, setRatings] = useState<Record<string, Rating>>({})
   const timer = useRef(0)
+  const fresh = useRef(0)
 
   const say = useCallback((message: string) => {
     setToast(message)
@@ -76,12 +91,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       setRemote(await rpc<Remote>('my_state'))
       setStatus('in')
+      fresh.current = Date.now()
     } catch (e) {
       if (e instanceof AppError && e.message === 'signed-out') return leave()
       setProblem(e instanceof AppError ? e.message : 'Something went wrong. Try again.')
       setStatus((s) => (s === 'in' ? s : 'failed'))
     }
   }, [leave])
+
+  /* Ratings are public. Without them places simply show as not rated. */
+  const loadRatings = useCallback(async () => {
+    if (accountsReady) await visit<Record<string, Rating>>('ratings').then(setRatings, () => undefined)
+  }, [])
+  useEffect(() => { void loadRatings() }, [loadRatings])
+
+  /* Catch up when someone comes back to the app. */
+  useEffect(() => {
+    const on = () => { if (document.visibilityState === 'visible' && status === 'in' && Date.now() - fresh.current > 60_000) void refresh() }
+    document.addEventListener('visibilitychange', on)
+    return () => document.removeEventListener('visibilitychange', on)
+  }, [status, refresh])
 
   useEffect(() => {
     if (arrival === 'expired') say('That link has expired or was already used. Ask for a new one.')
@@ -123,6 +152,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     earned: remote?.badges ?? {},
     checkIns: lists.checkIns,
     feed: lists.feed,
+    notices: remote?.notifications ?? [],
+    unread: (remote?.notifications ?? []).filter((n) => !n.read).length,
+    sharing: remote?.sharing ?? null,
+    nearby: remote?.nearby ?? [],
+    ratings, loadRatings,
     person: (id) => lists.people.get(id),
     /* "There" means a check-in within three hours. It is never a live position. */
     peopleAt: (placeId) => [...new Set(lists.feed.filter((c) => c.placeId === placeId && minutesSince(c.at) < RECENT_MINUTES).map((c) => c.personId))].flatMap((id) => lists.people.get(id) ?? []),
@@ -131,8 +165,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setRemote((r) => r && { ...r, saved: keep ? [place, ...r.saved] : r.saved.filter((s) => s !== place) })
       void act(() => rpc('set_saved', { place, keep }), keep ? 'Saved' : 'Removed from saved places')
     },
-    checkIn: async (place, audience, caption) => {
-      const won = await rpc<{ points: number; badges: string[] }>('check_in', { place, audience, caption })
+    like: (item) => {
+      const liked = !item.liked
+      const flip = (rows: Row[]) => rows.map((r) => (r.id === item.id ? { ...r, liked, likes: r.likes + (liked ? 1 : -1) } : r))
+      setRemote((r) => r && { ...r, mine: flip(r.mine), theirs: flip(r.theirs) })
+      void act(() => rpc('set_liked', { check_in: item.id, liked }))
+    },
+    removeCheckIn: (item) => act(async () => {
+      await rpc('delete_check_in', { check_in: item.id })
+      if (item.photo) await removePhotos([item.photo]).catch(() => undefined)
+    }, 'Check-in removed'),
+    checkIn: async (place, audience, caption, picture) => {
+      const photo = picture && remote ? await uploadPhoto(remote.profile.id, await shrink(picture)) : null
+      let won: { points: number; badges: string[] }
+      try { won = await rpc('check_in', { place, audience, caption, photo }) } catch (e) {
+        if (photo) await removePhotos([photo]).catch(() => undefined)
+        throw e
+      }
       await refresh()
       return { points: won.points, badges: badges.filter((b) => won.badges.includes(b.id)) }
     },

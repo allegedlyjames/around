@@ -12,7 +12,7 @@ React 19, TypeScript, Tailwind CSS 4 and Vite. Mobile first.
 
 ## Setting up accounts
 
-1. Create a free Supabase project and run `supabase/setup.sql` in its SQL Editor.
+1. Create a free Supabase project and run `supabase/setup.sql` in its SQL Editor. (The live project already has it.)
 2. Copy `.env.example` to `.env.local` and fill in the project URL and public key.
 
 `docs/STATUS.md` lists what works, what is left and what to do before opening to the public.

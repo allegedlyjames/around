@@ -1,4 +1,7 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState } from 'react'
+import type { ChangeEvent, ReactNode, SyntheticEvent } from 'react'
+import { openPhoto, rpc } from '../api'
+import { looks } from '../data/looks'
 import { categories, placeById } from '../data/places'
 import type { CheckIn, Collection, Person, Place } from '../data/types'
 import { go } from '../router'
@@ -6,7 +9,8 @@ import { timeAgo, useApp } from '../state'
 import { Icon } from './Icons'
 import { MapMarker } from './MapMarker'
 import { Cover } from './Photo'
-import { Avatar, AvatarStack, Button, IconButton } from './ui'
+import { Portrait } from './Portrait'
+import { Avatar, AvatarStack, Button, IconButton, Sheet } from './ui'
 
 export const categoryLabel = (id: string) => categories.find((c) => c.id === id)?.label ?? ''
 export const nameOf = (p: Person) => p.name ?? 'Someone'
@@ -127,20 +131,61 @@ export function CollectionCard({ collection }: { collection: Collection }) {
   )
 }
 
+/** Stars out of five, or an honest "Not rated yet". */
+export function Stars({ id }: { id: string }) {
+  const rating = useApp().ratings[id]
+  return <span className="inline-flex items-center gap-1"><Icon name="star" size={15} filled={!!rating} />{rating ? `${rating.stars.toFixed(1)} from ${rating.count} ${rating.count === 1 ? 'review' : 'reviews'}` : 'Not rated yet'}</span>
+}
+
+export type Reportable = 'review' | 'tip' | 'comment' | 'check_in'
+export function ReportSheet({ kind, target, onClose }: { kind: Reportable; target: string; onClose: () => void }) {
+  const { act } = useApp()
+  const [reason, setReason] = useState('')
+  return (
+    <Sheet title="Report this" onClose={onClose}>
+      <label className="font-semibold">What's wrong with it?<textarea rows={4} maxLength={500} value={reason} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setReason(e.target.value)} className="mt-1.5 block w-full resize-none rounded-control border border-muted bg-surface p-3 font-normal" /></label>
+      <p className="text-small text-muted">Only moderators can read this. If someone is in danger, call 911.</p>
+      <Button block onClick={() => void act(() => rpc('report_content', { kind, target, reason }), 'Report sent. Thank you.').then((ok) => ok && onClose())}>Send report</Button>
+    </Sheet>
+  )
+}
+
+/** A photo from a check-in, opened from private storage. */
+function Moment({ path, alt }: { path: string; alt: string }) {
+  const [url, setUrl] = useState<string | null>(null)
+  const [gone, setGone] = useState(false)
+  useEffect(() => {
+    let here = true
+    openPhoto(path).then((u) => { if (here) setUrl(u) }, () => { if (here) setGone(true) })
+    return () => { here = false }
+  }, [path])
+  if (gone) return <p className="mx-3.5 mb-3 rounded-control bg-canvas p-3 text-small text-muted">This photo couldn't be loaded.</p>
+  return <span className="block aspect-[4/3] bg-canvas">{url && <img src={url} alt={alt} className="size-full object-cover" />}</span>
+}
+
 /** A check-in as a social update. */
 export function ActivityCard({ item, onRemove, atPlace = false }: { item: CheckIn; onRemove?: () => void; atPlace?: boolean }) {
-  const { me, person } = useApp()
+  const { me, person, like, act } = useApp()
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  const [report, setReport] = useState<{ kind: Reportable; target: string } | null>(null)
   const who = person(item.personId)
   const place = placeById(item.placeId)
   if (!place || !who) return null
   const mine = item.personId === me?.id
+  const name = mine ? 'You' : nameOf(who)
+  const send = (e: SyntheticEvent) => {
+    e.preventDefault()
+    if (text.trim()) void act(() => rpc('add_comment', { check_in: item.id, body: text })).then((ok) => ok && setText(''))
+  }
+  const button = 'flex min-h-11 items-center gap-1.5 rounded-control px-2.5 text-small font-semibold'
   return (
     <article className="overflow-hidden rounded-card border border-line bg-surface">
       <div className="flex items-start gap-3 p-3.5">
-        <button type="button" aria-label={mine ? 'Your profile' : `${nameOf(who)}'s profile`} onClick={() => go(mine ? 'profile' : `friend-${who.id}`)} className="rounded-full"><Avatar person={who} size={46} ring={false} /></button>
+        <button type="button" aria-label={mine ? 'Your profile' : `${name}'s profile`} onClick={() => go(mine ? 'profile' : `friend-${who.id}`)} className="rounded-full"><Avatar person={who} size={46} ring={false} /></button>
         <div className="min-w-0 flex-1">
           <p className="leading-snug">
-            <span className="font-bold">{mine ? 'You' : nameOf(who)}</span> checked in{!atPlace && ' at '}
+            <span className="font-bold">{name}</span> checked in{!atPlace && ' at '}
             {!atPlace && <button type="button" onClick={() => go(`place-${place.id}`)} className="text-left font-bold text-action">{place.name}</button>}
           </p>
           <p className="mt-0.5 flex items-center gap-1 text-small text-muted">{item.audience === 'private' && <><Icon name="lock" size={14} />Only you, </>}{timeAgo(item.at)}</p>
@@ -148,6 +193,30 @@ export function ActivityCard({ item, onRemove, atPlace = false }: { item: CheckI
         </div>
         {onRemove ? <IconButton icon="close" label={`Remove check-in at ${place.name}`} onClick={onRemove} className="-mt-1.5 -mr-1.5 text-muted" /> : <span className="scale-90"><MapMarker category={place.category} /></span>}
       </div>
+      {item.photo && <Moment path={item.photo} alt={`${mine ? 'Your' : `${name}'s`} photo from ${place.name}`} />}
+      {item.audience === 'friends' && (
+        <div className="flex items-center gap-1 border-t border-line px-1.5">
+          <button type="button" aria-pressed={item.liked} aria-label={`Like, ${item.likes}`} onClick={() => like(item)} className={`${button} ${item.liked ? 'text-like' : 'text-muted'}`}><Icon name="heart" size={20} filled={item.liked} />{item.likes || 'Like'}</button>
+          <button type="button" aria-expanded={open} aria-label={`Comments, ${item.comments.length}`} onClick={() => setOpen(!open)} className={`${button} text-muted`}><Icon name="activity" size={20} />{item.comments.length || 'Comment'}</button>
+          {!mine && <button type="button" onClick={() => setReport({ kind: 'check_in', target: item.id })} className={`${button} ml-auto text-muted`}><Icon name="flag" size={18} /><span className="sr-only">Report this check-in</span></button>}
+        </div>
+      )}
+      {open && (
+        <div className="border-t border-line p-3">
+          <ul className="flex flex-col gap-2">
+            {item.comments.map((c) => (
+              <li key={c.id} className="flex items-start gap-2">
+                <span className="mt-1 size-8 shrink-0"><Portrait look={looks[c.by.look] ?? looks[0]} /></span>
+                <p className="min-w-0 flex-1 rounded-control bg-canvas px-3 py-2 break-words"><strong>{c.mine ? 'You' : c.by.name ?? 'Someone'}</strong> <span className="text-small text-muted">{timeAgo(c.at)}</span><br />{c.text}</p>
+                {(c.mine || mine) && <IconButton icon="close" label="Delete comment" className="text-muted" onClick={() => void act(() => rpc('delete_comment', { comment: c.id }), 'Comment deleted')} />}
+                {!c.mine && <IconButton icon="flag" label="Report comment" className="text-muted" onClick={() => setReport({ kind: 'comment', target: c.id })} />}
+              </li>
+            ))}
+          </ul>
+          <form onSubmit={send} className="mt-2 flex gap-2"><input aria-label="Write a comment" placeholder="Say something kind" maxLength={200} value={text} onChange={(e: ChangeEvent<HTMLInputElement>) => setText(e.target.value)} className="h-12 min-w-0 flex-1 rounded-control border border-muted bg-surface px-3 placeholder:text-muted" /><Button type="submit">Send</Button></form>
+        </div>
+      )}
+      {report && <ReportSheet {...report} onClose={() => setReport(null)} />}
     </article>
   )
 }

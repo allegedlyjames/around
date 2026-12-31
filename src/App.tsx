@@ -15,6 +15,8 @@ import { CheckInScreen } from './screens/CheckInScreen'
 import { CollectionScreen, ExploreScreen } from './screens/ExploreScreen'
 import { FriendScreen, FriendsScreen } from './screens/FriendsScreen'
 import { Help, Privacy, Terms } from './screens/Legal'
+import { ModerationScreen } from './screens/ModerationScreen'
+import { NotificationsScreen } from './screens/NotificationsScreen'
 import { MapScreen } from './screens/MapScreen'
 import { Onboarding } from './screens/Onboarding'
 import { PlaceScreen } from './screens/PlaceScreen'
@@ -50,7 +52,7 @@ function LocateSheet({ onClose, onFound }: { onClose: () => void; onFound: (at: 
   return (
     <Sheet title="Find me on the map" onClose={onClose}>
       <p>around will ask your phone where you are, once, to show you on the map and list the closest places.</p>
-      <p className="text-muted">Your position stays on this phone. It isn't sent to around or shown to friends.</p>
+      <p className="text-muted">Your position stays on this phone. This doesn't send it to around or show it to friends.</p>
       {problem && <p role="alert" className="rounded-control bg-canvas p-3 font-semibold">{problem}</p>}
       <div className="grid grid-cols-2 gap-3"><Button variant="secondary" onClick={onClose}>{problem ? 'Close' : 'Not now'}</Button><Button disabled={busy} onClick={ask}>{busy ? 'Looking…' : 'Use my location'}</Button></div>
     </Sheet>
@@ -98,6 +100,8 @@ export function App() {
       case 'badges': return <BadgesScreen />
       case 'profile': return <ProfileScreen />
       case 'passport': return <PassportScreen />
+      case 'notifications': return <NotificationsScreen />
+      case 'moderation': return me?.moderator ? <ModerationScreen /> : <Missing />
       case 'privacy': return <Privacy />
       case 'terms': return <Terms />
       case 'help': return <Help onReplay={() => setReplay(true)} />

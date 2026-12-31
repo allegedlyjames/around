@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import type { ReactNode } from 'react'
-import type { BadgeDefinition, BadgeScene, BadgeShape, Rarity } from '../data/types'
+import type { BadgeDefinition, BadgeShape, Rarity } from '../data/types'
+import { drawn } from './badgeScenes'
 
 /*
   Badge artwork. A badge = silhouette + scene + rarity rim, drawn on a 120 grid.
@@ -27,7 +28,7 @@ const shapes: Record<BadgeShape, string> = {
 
 const steam = <path d="M48 30c-5-6 5-9 0-16M60 28c-5-6 5-9 0-16M72 30c-5-6 5-9 0-16" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" opacity=".75" />
 
-const scenes: Record<BadgeScene, ReactNode> = {
+const scenes: Record<string, ReactNode> = {
   map: (
     <><rect width="120" height="120" fill="#2878e8" /><circle cx="60" cy="52" r="62" fill="#4f97f2" /><path d="M22 58l25-9 26 9 25-9v43l-25 9-26-9-25 9z" fill="#fff" /><path d="M47 49v43M73 58v43" stroke="#c9dcf4" strokeWidth="2" /><path d="M22 78c18-12 30 10 48-4 10-7 18-4 28-9v27l-25 9-26-9-25 9z" fill="#a9dbb4" /><path d="M30 92c10-14 20 0 34-12" stroke="#f3b73e" strokeWidth="4" strokeDasharray="1 7" strokeLinecap="round" fill="none" /><path d="M60 78C44 58 46 26 62 24c18 0 20 32-2 54z" fill="#142b4d" /><circle cx="61.5" cy="44" r="9" fill="#fff" /><circle cx="68" cy="37" r="4.5" fill="#f3b73e" /></>
   ),
@@ -100,7 +101,7 @@ export function BadgeArt({ badge, size = 96, state = 'earned' }: { badge: Pick<B
       ) : (
         <>
           <path d={d} fill="none" stroke={rim.inner} strokeWidth="6" strokeLinejoin="round" />
-          <g clipPath={`url(#${id})`}>{scenes[badge.scene]}</g>
+          {scenes[badge.scene] ? <g clipPath={`url(#${id})`}>{scenes[badge.scene]}</g> : <g clipPath={`url(#${id})`} dangerouslySetInnerHTML={{ __html: drawn[badge.scene] ?? '' }} />}
           {badge.rarity === 'uncommon' && <path d={d} fill="none" stroke="#fff" strokeWidth="1.8" strokeDasharray="5 4" strokeLinejoin="round" />}
           <path d={d} fill="none" stroke="#142b4d" strokeOpacity=".35" strokeWidth="1.5" strokeLinejoin="round" />
         </>

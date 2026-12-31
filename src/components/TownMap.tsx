@@ -3,7 +3,8 @@ import type { PointerEvent, WheelEvent } from 'react'
 import map from '../data/westlock-map.json'
 import type { Person, Place } from '../data/types'
 import { MapMarker } from './MapMarker'
-import { AvatarStack, IconButton } from './ui'
+import { timeAgo } from '../state'
+import { Avatar, AvatarStack, IconButton } from './ui'
 
 /*
   Westlock, drawn from OpenStreetMap data that ships with the app. Units are metres from the
@@ -15,6 +16,10 @@ const BOX = { x: -3300, y: -2300, w: 6200, h: 4700 }
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const settle = (v: View): View => ({ x: clamp(v.x, -2100, 1800), y: clamp(v.y, -1700, 1100), z: clamp(v.z, 0.12, 1.6) })
 
+/* Every building keeps its own roof colour, so streets look like streets and not like a plan. */
+const roofs = ['', '', '', '', '', '']
+for (const [i, d] of (map.building.match(/M[^M]+/g) ?? []).entries()) roofs[(i * 5 + d.length) % 6] += d
+
 /** Drawn once, then reused everywhere the map appears. */
 export function TownArt() {
   const line = (d: string, stroke: string, strokeWidth: number, more = {}) => <path d={d} fill="none" stroke={`var(--role-map-${stroke})`} strokeWidth={strokeWidth} strokeLinejoin="round" strokeLinecap="round" {...more} />
@@ -22,15 +27,16 @@ export function TownArt() {
     <svg width="0" height="0" className="absolute" aria-hidden="true">
       <symbol id="town" viewBox={`${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}`}>
         <rect x={BOX.x} y={BOX.y} width={BOX.w} height={BOX.h} fill="var(--role-map-field-a)" />
-        {Array.from({ length: 48 }, (_, i) => <rect key={i} x={BOX.x + (i % 8) * 805 + 6} y={BOX.y + Math.floor(i / 8) * 805 + 6} width="793" height="793" fill={`var(--role-map-field-${'abcbcab'[(i * 3 + Math.floor(i / 8)) % 7]})`} />)}
+        {Array.from({ length: 48 }, (_, i) => <rect key={i} x={BOX.x + (i % 8) * 805 + 6} y={BOX.y + Math.floor(i / 8) * 805 + 6} width="793" height="793" fill={`var(--role-map-field-${'abcdaecbd'[(i * 4 + Math.floor(i / 8)) % 9]})`} />)}
         <path d={map.street + map.service} fill="none" stroke="var(--role-map-land)" strokeWidth="190" strokeLinejoin="round" strokeLinecap="round" />
         <path d={map.wood} fill="var(--role-map-tree)" opacity=".7" />
         <path d={map.park} fill="var(--role-map-park)" />
         <path d={map.campus} fill="var(--role-map-tree)" opacity=".55" />
+        <path d={map.park} fill="none" stroke="var(--role-map-tree)" strokeWidth="5" />
         {line(map.stream, 'water', 9)}
         <path d={map.water} fill="var(--role-map-water)" stroke="var(--role-map-shore)" strokeWidth="8" />
-        <path d={map.building} fill="var(--role-map-roof)" />
-        {line(map.trail, 'tree', 5, { strokeDasharray: '12 10' })}
+        {roofs.map((d, i) => <path key={i} d={d} fill={`var(--role-map-roof-${i})`} stroke="var(--role-map-eave)" strokeWidth="1.5" />)}
+        {line(map.trail, 'trail', 6, { strokeDasharray: '12 10' })}
         {line(map.service, 'road', 6)}
         {line(map.street, 'casing', 17)}{line(map.street, 'road', 13)}
         {line(map.main, 'casing', 29)}{line(map.main, 'main', 23)}
@@ -58,7 +64,7 @@ function cluster(places: Place[], scale: number, keepApart: string | null): Grou
   return groups
 }
 
-export function TownMap({ places, peopleAt, selected, onSelect, bottomInset, here, onLocate }: { places: Place[]; peopleAt: (id: string) => Person[]; selected: string | null; onSelect: (id: string | null) => void; bottomInset: number; here: { x: number; y: number } | null; onLocate: () => void }) {
+export function TownMap({ places, peopleAt, selected, onSelect, bottomInset, here, onLocate, sharing }: { sharing: { who: Person; at: string; x: number; y: number }[]; places: Place[]; peopleAt: (id: string) => Person[]; selected: string | null; onSelect: (id: string | null) => void; bottomInset: number; here: { x: number; y: number } | null; onLocate: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 390, h: 500 })
   const [view, setView] = useState<View>(() => { const p = places.find((q) => q.id === selected); return p ? { x: p.x, y: p.y, z: 0.5 } : HOME })
@@ -139,6 +145,8 @@ export function TownMap({ places, peopleAt, selected, onSelect, bottomInset, her
 
       {labels.map(([name, x, y, deg]) => { const at = screen(x, y); return <span key={name} aria-hidden="true" className="street-label pointer-events-none absolute text-[0.6875rem] font-semibold whitespace-nowrap" style={{ left: at.left, top: at.top, transform: `translate(-50%, -50%) rotate(${deg}deg)` }}>{name}</span> })}
       {here && <span role="img" aria-label="You are here" className="pointer-events-none absolute z-3 size-6 -translate-1/2 rounded-full border-4 border-surface bg-accent shadow-float" style={screen(here.x, here.y)} />}
+
+      {sharing.map((s) => <span key={s.who.id} role="img" aria-label={`${s.who.name ?? 'A friend'} shared their location, ${timeAgo(s.at)}`} className="pointer-events-none absolute z-3 flex -translate-1/2 flex-col items-center" style={screen(s.x, s.y)}><span className="rounded-full border-3 border-accent shadow-float"><Avatar person={s.who} size={40} ring={false} /></span><span className="mt-0.5 rounded bg-brand px-1.5 text-[0.6875rem] font-semibold whitespace-nowrap text-on-brand">{timeAgo(s.at)}</span></span>)}
 
       {groups.map((g) => {
         const at = screen(g.x, g.y)
