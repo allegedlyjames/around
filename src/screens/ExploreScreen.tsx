@@ -2,63 +2,63 @@ import { Screen } from '../components/AppShell'
 import { CollectionCard, FeatureCard, Heading, PlaceCard, PlaceRow } from '../components/cards'
 import { CategoryTile } from '../components/MapMarker'
 import { Photo } from '../components/Photo'
-import { Avatar, Button, Card, IconButton, SampleNote } from '../components/ui'
-import { categories, collections, places } from '../data/sample'
+import { Button, Card, IconButton } from '../components/ui'
+import { categories, collections, placeById, places } from '../data/places'
 import type { CategoryId, Collection } from '../data/types'
 import { back, go, useScrollMemory } from '../router'
-import { placeById, useApp } from '../state'
+import { useApp } from '../state'
+
+const pick = (...ids: string[]) => ids.flatMap((id) => placeById(id) ?? [])
 
 export function ExploreScreen({ onCategory }: { onCategory: (c: CategoryId) => void }) {
-  const { peopleAt, person, saved } = useApp()
+  const { peopleAt, saved } = useApp()
   const visited = places.filter((p) => peopleAt(p.id).length)
-  const food = places.filter((p) => p.category === 'food')
-  const outside = placeById('green')
-  const kept = places.filter((p) => saved.includes(p.id))
-  const guide = person('priya')
+  const kept = saved.flatMap((id) => placeById(id) ?? [])
+  const open = (id: string) => go(`place-${id}`)
   return (
     <Screen title="Explore" flush>
-      <button type="button" onClick={() => go('place-pond')} className="relative block h-96 overflow-hidden bg-brand text-left text-on-photo sm:rounded-b-card">
-        <Photo id="heron" size="wide" category="outdoors" eager decorative />
+      <button type="button" onClick={() => open('tractor-museum')} className="relative block h-96 overflow-hidden bg-brand text-left text-on-photo sm:rounded-b-card">
+        <Photo id="road" size="wide" eager decorative />
         <span className="scrim absolute inset-0" />
         <span className="absolute inset-x-4 bottom-5">
-          <span className="block text-[2.125rem] leading-[1.02] font-extrabold tracking-tight text-balance">Walk the pond before breakfast</span>
-          <span className="mt-2 block max-w-sm">Twenty flat minutes, one patient heron, and nobody else about.</span>
-          <span className="mt-3 flex items-center gap-2 text-small font-semibold"><Avatar person={guide} size={32} />Heron Pond Loop, as told by Priya</span>
+          <span className="block text-[2.125rem] leading-[1.02] font-extrabold tracking-tight text-balance">Look for the giant weather vane</span>
+          <span className="mt-2 block max-w-sm">The Town calls it the world's largest. Under it is the Canadian Tractor Museum.</span>
+          <span className="mt-3 block text-small opacity-85">Illustrative photo by Tim Gouw</span>
         </span>
       </button>
 
-      <section><Heading>Where your friends went</Heading><div className="carousel -mx-4 px-4">{visited.map((p) => <PlaceCard key={p.id} place={p} />)}</div></section>
+      {visited.length > 0 && <section><Heading>Where your friends went</Heading><div className="carousel -mx-4 px-4">{visited.map((p) => <PlaceCard key={p.id} place={p} />)}</div></section>}
 
       <section>
         <Heading>What are you in the mood for?</Heading>
         <div className="grid auto-rows-[6.5rem] grid-cols-6 gap-2">
           {categories.map((c, i) => (
-            <button key={c.id} type="button" onClick={() => onCategory(c.id)} className={`relative overflow-hidden rounded-card bg-brand text-left text-on-photo ${i < 2 ? 'col-span-3 row-span-1' : 'col-span-2'}`}>
-              <Photo id={c.cover} size="card" category={c.id} decorative />
+            <button key={c.id} type="button" onClick={() => onCategory(c.id)} className={`relative overflow-hidden rounded-card bg-brand text-left text-on-photo ${i < 2 || i > 3 ? 'col-span-3' : i === 2 ? 'col-span-4' : 'col-span-2'}`}>
+              <Photo id={c.cover} size="card" decorative />
               <span className="scrim absolute inset-0" />
               <span className="absolute top-2 left-2"><CategoryTile category={c.id} size={32} /></span>
-              <span className={`absolute inset-x-2.5 bottom-2 leading-tight font-bold ${i < 2 ? '' : 'text-small'}`}>{i < 2 ? c.label : c.short}</span>
+              <span className="absolute inset-x-2.5 bottom-2 leading-tight font-bold">{i === 3 ? c.short : c.label}</span>
             </button>
           ))}
         </div>
       </section>
 
-      <section><Heading>Hand-picked collections</Heading><div className="carousel -mx-4 px-4">{collections.map((c) => <CollectionCard key={c.id} collection={c} />)}</div></section>
-
-      <section><Heading>Eat and drink</Heading><Card className="divide-y divide-line overflow-hidden">{food.map((p) => <PlaceRow key={p.id} place={p} onOpen={(id) => go(`place-${id}`)} />)}</Card></section>
-
-      {outside && <section><Heading>Easy to walk past</Heading><FeatureCard place={outside} /></section>}
+      <section><Heading>Eat and drink downtown</Heading><div className="carousel -mx-4 px-4">{pick('kerris', 'bloom', 'alberta-cafe', 'ramzis', 'basiles').map((p) => <PlaceCard key={p.id} place={p} />)}</div></section>
+      <section><Heading>Collections</Heading><div className="carousel -mx-4 px-4">{collections.map((c) => <CollectionCard key={c.id} collection={c} />)}</div></section>
+      <section><Heading>Independent shops</Heading><Card className="divide-y divide-line overflow-hidden">{pick('am-clothing', 'lous', 'butcher').map((p) => <PlaceRow key={p.id} place={p} onOpen={open} />)}</Card></section>
+      <section><Heading>At the north end of 100 Avenue</Heading>{pick('whissellville').map((p) => <FeatureCard key={p.id} place={p} />)}</section>
+      <section><Heading>Culture and history</Heading><Card className="divide-y divide-line overflow-hidden">{pick('pioneer-museum', 'theatre', 'art-club', 'library').map((p) => <PlaceRow key={p.id} place={p} onOpen={open} />)}</Card></section>
 
       <section>
         <Heading>Saved for later</Heading>
-        {kept.length ? <Card className="divide-y divide-line overflow-hidden">{kept.map((p) => <PlaceRow key={p.id} place={p} onOpen={(id) => go(`place-${id}`)} />)}</Card> : (
+        {kept.length ? <Card className="divide-y divide-line overflow-hidden">{kept.map((p) => <PlaceRow key={p.id} place={p} onOpen={open} />)}</Card> : (
           <div className="flex items-center gap-4 rounded-card border border-dashed border-muted p-4">
-            <span className="flex shrink-0 -space-x-8">{(['ramen', 'records', 'road'] as const).map((id, i) => <span key={id} className="size-14 overflow-hidden rounded-control border-2 border-surface" style={{ transform: `rotate(${(i - 1) * 9}deg)` }}><Photo id={id} size="thumb" decorative /></span>)}</span>
-            <p className="text-muted"><strong className="block text-text">Nothing saved yet</strong>Tap the bookmark on any place to keep it here.</p>
+            <span className="flex shrink-0 -space-x-8" aria-hidden="true">{(['ramen', 'berries', 'road'] as const).map((id, i) => <span key={id} className="size-14 overflow-hidden rounded-control border-2 border-surface" style={{ transform: `rotate(${(i - 1) * 9}deg)` }}><Photo id={id} size="thumb" decorative /></span>)}</span>
+            <p className="text-muted"><strong className="block text-text">No saved places</strong>Tap the bookmark on any place to keep it here.</p>
           </div>
         )}
       </section>
-      <SampleNote>All of these places are invented, and the photos are illustrative. Verified Westlock places arrive in Phase 5.</SampleNote>
+      <p className="text-small text-muted">{places.length} places in the Town of Westlock so far. Photos are illustrative.</p>
     </Screen>
   )
 }
@@ -66,10 +66,10 @@ export function ExploreScreen({ onCategory }: { onCategory: (c: CategoryId) => v
 export function CollectionScreen({ collection }: { collection: Collection }) {
   const { checkIns } = useApp()
   const scroller = useScrollMemory(`collection-${collection.id}`)
-  const list = collection.placeIds.flatMap((id) => placeById(id) ?? [])
+  const list = pick(...collection.placeIds)
   const been = (id: string) => checkIns.some((c) => c.placeId === id)
   const done = list.filter((p) => been(p.id)).length
-  const cover = list[1]?.photos[0] ?? 'road'
+  const cover = list.find((p) => p.photo)?.photo ?? 'road'
   return (
     <div ref={scroller} className="h-full overflow-y-auto">
       <div className="mx-auto max-w-2xl pb-12">

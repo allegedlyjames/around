@@ -3,19 +3,19 @@ import type { ChangeEvent, PointerEvent } from 'react'
 import { Wordmark } from '../components/Brand'
 import { categoryColour } from '../components/MapMarker'
 import { Icon } from '../components/Icons'
-import { Photo } from '../components/Photo'
-import { listNames, PlaceRow, RatingLine, SaveButton } from '../components/cards'
+import { Cover } from '../components/Photo'
+import { listNames, nameOf, PlaceRow, SaveButton } from '../components/cards'
 import { TownMap } from '../components/TownMap'
 import { Avatar, AvatarStack, Button, EmptyState, IconButton } from '../components/ui'
-import { categories, places, YOU } from '../data/sample'
+import { categories, placeById, places } from '../data/places'
 import type { CategoryId } from '../data/types'
 import { go } from '../router'
-import { minutesSince, placeById, timeAgo, useApp } from '../state'
+import { minutesSince, RECENT_MINUTES, timeAgo, useApp } from '../state'
 
 const PEEK = 164
 
-export function MapScreen({ category, setCategory, selected, setSelected, onCheckIn }: { category: CategoryId | null; setCategory: (c: CategoryId | null) => void; selected: string | null; setSelected: (id: string | null) => void; onCheckIn: (id: string) => void }) {
-  const { feed, peopleAt, person } = useApp()
+export function MapScreen({ category, setCategory, selected, setSelected, onCheckIn, here, onLocate }: { category: CategoryId | null; setCategory: (c: CategoryId | null) => void; selected: string | null; setSelected: (id: string | null) => void; onCheckIn: (id: string) => void; here: { x: number; y: number } | null; onLocate: () => void }) {
+  const { me, feed, peopleAt, person } = useApp()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const dragFrom = useRef(0)
@@ -23,12 +23,12 @@ export function MapScreen({ category, setCategory, selected, setSelected, onChec
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return places.filter((p) => (!category || p.category === category) && (!q || `${p.name} ${p.kind} ${p.neighbourhood} ${p.address}`.toLowerCase().includes(q)))
+    return places.filter((p) => (!category || p.category === category) && (!q || `${p.name} ${p.kind} ${p.address}`.toLowerCase().includes(q)))
   }, [query, category])
 
   const place = selected && !open ? shown.find((p) => p.id === selected) : undefined
-  const latest = feed.filter((c, i) => minutesSince(c.at) < 180 && feed.findIndex((o) => o.personId === c.personId) === i)
-  const count = latest.filter((c) => c.personId !== YOU).length
+  const latest = feed.filter((c, i) => minutesSince(c.at) < RECENT_MINUTES && feed.findIndex((o) => o.personId === c.personId) === i)
+  const count = latest.filter((c) => c.personId !== me?.id).length
   const reset = () => { setQuery(''); setCategory(null) }
   const visitors = place ? peopleAt(place.id) : []
 
@@ -49,7 +49,7 @@ export function MapScreen({ category, setCategory, selected, setSelected, onChec
       </header>
 
       <div className="relative min-h-0 flex-1">
-        <TownMap places={shown} peopleAt={peopleAt} selected={place?.id ?? null} onSelect={setSelected} bottomInset={PEEK} />
+        <TownMap places={shown} peopleAt={peopleAt} selected={place?.id ?? null} onSelect={setSelected} bottomInset={PEEK} here={here} onLocate={onLocate} />
 
         <div className="no-scrollbar absolute inset-x-0 top-0 z-10 flex gap-2 overflow-x-auto px-3 py-3" role="group" aria-label="Filter by category">
           {categories.map((c) => {
@@ -67,11 +67,11 @@ export function MapScreen({ category, setCategory, selected, setSelected, onChec
           {place ? (
             <div className="relative flex h-full flex-col justify-between p-3">
               <button type="button" onClick={() => go(`place-${place.id}`)} className="flex min-w-0 gap-3 pr-12 text-left">
-                <span className="h-22 w-28 shrink-0 overflow-hidden rounded-control"><Photo key={place.id} id={place.photos[0]} size="card" category={place.category} decorative /></span>
+                <span className="h-22 w-28 shrink-0 overflow-hidden rounded-control"><Cover key={place.id} place={place} size="thumb" /></span>
                 <span className="min-w-0">
                   <span className="block truncate text-title font-bold">{place.name}</span>
-                  <span className="block truncate text-small text-muted">{place.kind}, {place.neighbourhood}</span>
-                  <span className="mt-1.5 flex items-center gap-2 text-small">{visitors.length ? <><AvatarStack people={visitors} size={26} /><span className="truncate">{listNames(visitors)}</span><span className="sr-only">checked in recently</span></> : <RatingLine placeId={place.id} />}</span>
+                  <span className="block truncate text-small text-muted">{place.kind}</span>
+                  <span className="mt-1.5 flex items-center gap-2 text-small">{visitors.length ? <><AvatarStack people={visitors} size={26} /><span className="truncate">{listNames(visitors)}</span><span className="sr-only">checked in recently</span></> : <span className="truncate text-muted">{place.address}</span>}</span>
                 </span>
               </button>
               <span className="absolute top-2 right-2"><SaveButton place={place} /></span>
@@ -98,7 +98,7 @@ export function MapScreen({ category, setCategory, selected, setSelected, onChec
                 }}
                 className="flex min-h-13 w-full shrink-0 touch-none items-center justify-between gap-3 px-4 text-left"
               >
-                <span className="text-title font-bold">{open ? 'Places on the map' : count === 1 ? '1 friend around' : `${count} friends around`}</span>
+                <span className="text-title font-bold">{open ? 'Places on the map' : count === 1 ? '1 friend around' : count ? `${count} friends around` : 'Start with these'}</span>
                 <span className="flex items-center gap-1 text-small font-semibold whitespace-nowrap text-action">{open ? 'Show map' : 'All places'}<Icon name={open ? 'down' : 'up'} size={18} /></span>
               </button>
               {open ? (
@@ -107,17 +107,19 @@ export function MapScreen({ category, setCategory, selected, setSelected, onChec
                 </div>
               ) : (
                 <div className="carousel px-4 pb-4">
-                  {latest.map((c) => {
+                  {count === 0 && ['kerris', 'tractor-museum', 'aquatic-centre', 'whissellville', 'pioneer-museum'].flatMap((id) => placeById(id) ?? []).map((p) => (
+                    <button key={p.id} type="button" onClick={() => setSelected(p.id)} className="flex h-24 w-68 items-center gap-3 overflow-hidden rounded-card border border-line text-left active:bg-canvas">
+                      <span className="h-full w-24 shrink-0"><Cover place={p} size="thumb" /></span>
+                      <span className="min-w-0 pr-2"><span className="block leading-tight font-bold">{p.name}</span><span className="block truncate text-small text-muted">{p.kind}</span></span>
+                    </button>
+                  ))}
+                  {count > 0 && latest.map((c) => {
                     const who = person(c.personId)
                     const at = placeById(c.placeId)
-                    return at && (
+                    return at && who && (
                       <button key={c.id} type="button" onClick={() => setSelected(at.id)} className="flex h-24 w-68 items-center overflow-hidden rounded-card border border-line text-left active:bg-canvas">
-                        <span className="relative h-full w-24 shrink-0"><Photo id={c.photoId ?? at.photos[0]} size="thumb" category={at.category} decorative /><span className="absolute -right-4 bottom-2"><Avatar person={who} size={42} /></span></span>
-                        <span className="min-w-0 pr-2 pl-6">
-                          <span className="block truncate font-bold">{c.personId === YOU ? 'You' : who.name}</span>
-                          <span className="block truncate text-small">{at.name}</span>
-                          <span className="block text-small text-muted">{timeAgo(c.at)}</span>
-                        </span>
+                        <span className="relative h-full w-24 shrink-0"><span className="block size-full overflow-hidden"><Cover place={at} size="thumb" /></span><span className="absolute -right-4 bottom-2"><Avatar person={who} size={42} /></span></span>
+                        <span className="min-w-0 pr-2 pl-6"><span className="block truncate font-bold">{c.personId === me?.id ? 'You' : nameOf(who)}</span><span className="block truncate text-small">{at.name}</span><span className="block text-small text-muted">{timeAgo(c.at)}</span></span>
                       </button>
                     )
                   })}

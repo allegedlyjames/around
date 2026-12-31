@@ -1,57 +1,31 @@
 import { useState } from 'react'
 import type { ChangeEvent } from 'react'
+import { AppError } from '../api'
 import type { Audience, BadgeDefinition, Place } from '../data/types'
 import { go } from '../router'
-import { minutesSince, REPEAT_MINUTES, useApp } from '../state'
+import { useApp } from '../state'
 import { BadgeArt } from './BadgeArt'
-import { listNames } from './cards'
-import { Icon } from './Icons'
-import { Photo } from './Photo'
-import { AvatarStack, Button, IconButton, Segmented, Sheet } from './ui'
+import { listNames, SignInCard } from './cards'
+import { Cover } from './Photo'
+import { AvatarStack, Button, Segmented, Sheet } from './ui'
 
 const MAX = 140
-const MAX_FILE = 15 * 1024 * 1024
-
-/* Redraws the picture small. This also drops hidden details such as where it was taken. */
-async function shrink(file: File): Promise<string> {
-  const image = await createImageBitmap(file)
-  const ratio = Math.min(1, 900 / Math.max(image.width, image.height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(image.width * ratio)
-  canvas.height = Math.round(image.height * ratio)
-  const pen = canvas.getContext('2d')
-  if (!pen) throw new Error('No canvas')
-  pen.drawImage(image, 0, 0, canvas.width, canvas.height)
-  image.close()
-  return canvas.toDataURL('image/jpeg', 0.72)
-}
 
 export function CheckInSheet({ place, onClose }: { place: Place; onClose: () => void }) {
   const app = useApp()
   const [caption, setCaption] = useState('')
-  const [audience, setAudience] = useState<Audience>('friends')
-  const [photo, setPhoto] = useState<string | null>(null)
+  const [audience, setAudience] = useState<Audience>(app.friends.length ? 'friends' : 'private')
+  const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
-  const [won, setWon] = useState<BadgeDefinition[] | null>(null)
+  const [won, setWon] = useState<{ points: number; badges: BadgeDefinition[] } | null>(null)
   const people = app.peopleAt(place.id)
-  const recent = app.checkIns.some((c) => c.placeId === place.id && minutesSince(c.at) < REPEAT_MINUTES)
 
-  const pick = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type)) return setProblem('Choose a photo (JPEG, PNG, WebP or HEIC).')
-    if (file.size > MAX_FILE) return setProblem('That photo is over 15 MB. Choose a smaller one.')
-    try {
-      setPhoto(await shrink(file))
-      setProblem('')
-    } catch {
-      setProblem("This phone couldn't open that photo. Try a JPEG or PNG.")
-    }
+  if (!app.me) {
+    return <Sheet title="Check in" onClose={onClose}><div onClick={onClose}><SignInCard title="Check-ins need an account" body={`Sign up to check in at ${place.name} and start your passport.`} /></div></Sheet>
   }
 
   if (won) {
-    const [badge] = won
+    const [badge] = won.badges
     return (
       <Sheet title={badge ? 'New badge' : `You're at ${place.name}`} onClose={onClose}>
         {badge ? (
@@ -59,7 +33,7 @@ export function CheckInSheet({ place, onClose }: { place: Place; onClose: () => 
             <span className="badge-pop"><BadgeArt badge={badge} size={190} /></span>
             <p className="mt-3 text-display font-extrabold">{badge.name}</p>
             <p className="mt-1 text-muted">{badge.description}</p>
-            {won.length > 1 && <p className="mt-3 font-semibold">And {won.length - 1} more in your collection</p>}
+            {won.badges.length > 1 && <p className="mt-3 font-semibold">And {won.badges.length - 1} more in your collection</p>}
           </div>
         ) : (
           <div className="grid place-items-center py-2 text-brand">
@@ -71,52 +45,43 @@ export function CheckInSheet({ place, onClose }: { place: Place; onClose: () => 
             </svg>
           </div>
         )}
-        <p role="status" className="text-center text-small text-muted">You're checked in at {place.name}. It's kept on this phone only. {badge ? 'Preview badges become real once accounts are live.' : 'Points start once accounts are live.'}</p>
+        <p role="status" className="text-center text-muted">Checked in at {place.name}{won.points ? <>. <strong className="text-text">+{won.points} points</strong></> : ''}. {audience === 'friends' ? 'Your friends can see it.' : 'Only you can see it.'}</p>
         <div className="grid grid-cols-2 gap-3">
           <Button variant="secondary" onClick={onClose}>Done</Button>
-          {badge ? <Button onClick={() => { onClose(); go('badges') }}>See badges</Button> : <Button onClick={() => { onClose(); go('passport') }}>See passport</Button>}
+          <Button onClick={() => { onClose(); go(badge ? 'badges' : 'passport') }}>{badge ? 'See badges' : 'See passport'}</Button>
         </div>
       </Sheet>
     )
   }
 
+  const send = async () => {
+    setBusy(true)
+    setProblem('')
+    try { setWon(await app.checkIn(place.id, audience, caption)) } catch (e) { setProblem(e instanceof AppError && e.message !== 'signed-out' ? e.message : 'Sign in again, then check in.') }
+    setBusy(false)
+  }
+
   return (
     <Sheet title="Check in" onClose={onClose}>
       <div className="flex items-center gap-3">
-        <span className="size-18 shrink-0 overflow-hidden rounded-control"><Photo id={place.photos[0]} size="thumb" category={place.category} decorative /></span>
+        <span className="size-18 shrink-0 overflow-hidden rounded-control"><Cover place={place} size="thumb" /></span>
         <div className="min-w-0">
           <p className="text-title font-bold">{place.name}</p>
-          {people.length ? <p className="mt-1 flex items-center gap-2 text-small text-muted"><AvatarStack people={people} size={26} />{listNames(people)}, recently</p> : <p className="text-small text-muted">{place.kind}, {place.neighbourhood}</p>}
+          {people.length ? <p className="mt-1 flex items-center gap-2 text-small text-muted"><AvatarStack people={people} size={26} />{listNames(people)}, recently</p> : <p className="text-small text-muted">{place.address}</p>}
         </div>
       </div>
-      {recent ? (
-        <>
-          <p className="rounded-control bg-canvas p-3" role="status">You already checked in here within the last hour. You can check in again later.</p>
-          <Button block variant="secondary" onClick={onClose}>Close</Button>
-        </>
-      ) : (
-        <>
-          <div>
-            <label htmlFor="caption" className="font-semibold">Say something (optional)</label>
-            <textarea id="caption" rows={2} maxLength={MAX} value={caption} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setCaption(e.target.value)} className="mt-1.5 block w-full resize-none rounded-control border border-muted bg-surface p-3" />
-            <p className="mt-1 text-right text-small text-muted">{MAX - caption.length} left</p>
-          </div>
-          {photo ? (
-            <div className="relative aspect-[5/2] overflow-hidden rounded-control"><img src={photo} alt="The photo you chose" className="size-full object-cover" /><IconButton icon="close" label="Remove photo" onClick={() => setPhoto(null)} className="absolute top-2 right-2 bg-surface text-text" /></div>
-          ) : (
-            <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-control border border-dashed border-muted font-semibold text-action focus-within:outline-3 focus-within:outline-accent">
-              <Icon name="camera" size={22} />Add a photo
-              <input type="file" accept="image/*" onChange={(e: ChangeEvent<HTMLInputElement>) => void pick(e)} className="sr-only" />
-            </label>
-          )}
-          {problem && <p role="alert" className="text-small font-semibold text-danger">{problem}</p>}
-          <div>
-            <p className="mb-1.5 font-semibold">Who can see this?</p>
-            <Segmented label="Who can see this?" value={audience} onChange={setAudience} options={[{ value: 'friends', label: 'Friends' }, { value: 'private', label: 'Only me' }]} />
-          </div>
-          <Button block onClick={() => setWon(app.checkIn({ placeId: place.id, audience, caption, ...(photo ? { photo } : {}) }))}>Check in</Button>
-        </>
-      )}
+      <div>
+        <label htmlFor="caption" className="font-semibold">Say something (optional)</label>
+        <textarea id="caption" rows={2} maxLength={MAX} value={caption} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setCaption(e.target.value)} className="mt-1.5 block w-full resize-none rounded-control border border-muted bg-surface p-3" />
+        <p className="mt-1 text-right text-small text-muted">{MAX - caption.length} left</p>
+      </div>
+      <div>
+        <p className="mb-1.5 font-semibold">Who can see this?</p>
+        <Segmented label="Who can see this?" value={audience} onChange={setAudience} options={[{ value: 'friends', label: 'Friends' }, { value: 'private', label: 'Only me' }]} />
+        <p className="mt-2 text-small text-muted">Check in while you're there. Your phone's location isn't sent.</p>
+      </div>
+      {problem && <p role="alert" className="rounded-control bg-canvas p-3 font-semibold text-danger">{problem}</p>}
+      <Button block disabled={busy} onClick={() => void send()}>{busy ? 'Checking in…' : 'Check in'}</Button>
     </Sheet>
   )
 }

@@ -14,7 +14,7 @@ const items: { route: ScreenName; label: string; icon: IconName | null }[] = [
   { route: 'profile', label: 'Profile', icon: 'profile' },
 ]
 
-const parent: Partial<Record<Route['screen'], ScreenName>> = { activity: 'friends', friend: 'friends', passport: 'profile', 'design-system': 'profile', collection: 'explore' }
+const parent: Partial<Record<Route['screen'], ScreenName>> = { activity: 'friends', friend: 'friends', passport: 'profile', 'sign-in': 'profile', 'sign-up': 'profile', forgot: 'profile', privacy: 'profile', terms: 'profile', help: 'profile', collection: 'explore' }
 
 export function AppShell({ route, children }: { route: Route; children: ReactNode }) {
   const current = parent[route.screen] ?? route.screen

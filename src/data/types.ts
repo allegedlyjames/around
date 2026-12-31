@@ -1,21 +1,30 @@
-export type CategoryId = 'food' | 'outdoors' | 'shopping' | 'recreation' | 'culture'
+export type CategoryId = 'food' | 'outdoors' | 'shopping' | 'recreation' | 'culture' | 'stay'
 
-export type PhotoId =
-  | 'interior' | 'latte' | 'bakery' | 'heron' | 'forest' | 'rink' | 'skates' | 'shelves' | 'records'
-  | 'engine' | 'gallery' | 'ramen' | 'noodles' | 'crates' | 'produce' | 'berries' | 'boardwalk' | 'road'
+export type PhotoId = 'latte' | 'bakery' | 'forest' | 'skates' | 'gallery' | 'ramen' | 'noodles' | 'crates' | 'produce' | 'berries' | 'boardwalk' | 'road'
 
 export interface Place {
   id: string
   name: string
   category: CategoryId
   kind: string
-  neighbourhood: string
   address: string
-  blurb: string
+  locality: string
   about: string
-  /** The first photo is the cover. */
-  photos: [PhotoId, ...PhotoId[]]
-  /** Position on the drawn sample map (0-1000). Not a real coordinate. */
+  lat: number
+  lon: number
+  /** approximate: placed along the street from its address, within about a block. */
+  pin: 'exact' | 'approximate'
+  /** official: from the owner or the Town. mapped: OpenStreetMap. listed: a public listing only. */
+  status: 'official' | 'mapped' | 'listed'
+  source: string
+  checked: string
+  /** Illustrative only. Never a photo of this place. */
+  photo?: PhotoId
+  phone?: string
+  website?: string
+  hours?: string[]
+  hoursNote?: string
+  /** Metres east and south of the centre of the map. */
   x: number
   y: number
 }
@@ -32,14 +41,13 @@ export interface Look {
   beard?: boolean
 }
 
+/** A real person. look picks one of the drawn portraits. */
 export interface Person {
   id: string
-  name: string
+  username: string | null
+  name: string | null
   bio: string
-  /** Without a look, the avatar falls back to an initial. */
-  look?: Look
-  favourites: string[]
-  badges: string[]
+  look: number
 }
 
 export type Audience = 'friends' | 'private'
@@ -51,29 +59,7 @@ export interface CheckIn {
   /** UTC, ISO 8601 */
   at: string
   audience: Audience
-  caption?: string
-  /** Sample photo from the library. */
-  photoId?: PhotoId
-  /** Photo you added: a small JPEG data URL, kept on this device. */
-  photo?: string
-  likedBy?: string[]
-  comments?: { personId: string; text: string }[]
-}
-
-export interface Review {
-  id: string
-  placeId: string
-  personId: string
-  stars: 1 | 2 | 3 | 4 | 5
-  text: string
-  at: string
-}
-
-export interface Tip {
-  id: string
-  placeId: string
-  personId: string
-  text: string
+  caption: string
 }
 
 export interface Collection {
@@ -89,11 +75,11 @@ export type BadgeScene =
   | 'map' | 'coffee' | 'trail' | 'museum' | 'weather' | 'hockey' | 'tip' | 'cheers' | 'ramen'
   | 'sunrise' | 'legend' | 'circle' | 'market' | 'owl' | 'books'
 
-/** How a badge is earned. 'server' rules can't be previewed on a phone. */
+/** How a badge is earned. 'server' badges wait for features that aren't open yet. */
 export type BadgeRule =
   | { kind: 'checkins'; target: number }
   | { kind: 'places'; category: CategoryId; target: number }
-  | { kind: 'place'; placeId: string; target: number }
+  | { kind: 'same_place'; category: CategoryId; target: number }
   | { kind: 'days'; target: number }
   | { kind: 'categories'; target: number }
   | { kind: 'hours'; from: number; to: number; target: number }

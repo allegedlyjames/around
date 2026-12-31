@@ -181,3 +181,11 @@
     scroll-behavior: auto !important;
   }
 }
+
+@layer components {
+  .street-label {
+    color: var(--role-map-label);
+    paint-order: stroke fill;
+    -webkit-text-stroke: 3px rgb(255 255 255 / 0.85);
+  }
+}

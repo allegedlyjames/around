@@ -1,0 +1,121 @@
+/*
+  Talks to Supabase over plain HTTPS. The address and public key come from environment variables.
+  The public key is safe to ship: it can only do what the database rules allow.
+  Never put a service-role or secret key in this app.
+*/
+const URL_ = (import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/$/, '')
+const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY ?? ''
+export const accountsReady = URL_ !== '' && KEY !== ''
+
+interface Session { access: string; refresh: string; expires: number }
+const STORE = 'around.session'
+let session: Session | null = null
+
+export class AppError extends Error {}
+
+function read(): Session | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE) ?? 'null') as Partial<Session> | null
+    return s && typeof s.access === 'string' && typeof s.refresh === 'string' && typeof s.expires === 'number' ? (s as Session) : null
+  } catch {
+    return null
+  }
+}
+function keep(s: Session | null) {
+  session = s
+  try {
+    if (s) localStorage.setItem(STORE, JSON.stringify(s))
+    else localStorage.removeItem(STORE)
+  } catch { /* Signed in until the app is closed. */ }
+}
+interface Tokens { access_token?: string; refresh_token?: string; expires_in?: number }
+function accept(t: Tokens) {
+  if (!t.access_token || !t.refresh_token) return false
+  keep({ access: t.access_token, refresh: t.refresh_token, expires: Date.now() + (t.expires_in ?? 3600) * 1000 })
+  return true
+}
+
+/* Links in confirmation and reset emails come back with a session, or an error, after the #. */
+export type Arrival = 'recovery' | 'confirmed' | 'expired' | null
+export const arrival: Arrival = (() => {
+  const params = new URLSearchParams(window.location.hash.slice(1))
+  const failed = params.has('error') || params.has('error_code')
+  if (!failed && !params.has('access_token')) return null
+  window.history.replaceState(null, '', window.location.pathname)
+  if (failed) return 'expired'
+  accept({ access_token: params.get('access_token') ?? '', refresh_token: params.get('refresh_token') ?? '', expires_in: Number(params.get('expires_in')) || 3600 })
+  return params.get('type') === 'recovery' ? 'recovery' : 'confirmed'
+})()
+
+const messages: Record<string, string> = {
+  invalid_credentials: "That email and password don't match. Check both, or reset your password.",
+  email_not_confirmed: 'Confirm your email first. Open the link we sent you.',
+  user_already_exists: 'There may already be an account for that email. Try signing in.',
+  email_exists: 'There may already be an account for that email. Try signing in.',
+  weak_password: 'Choose a longer or less common password.',
+  same_password: 'Choose a password you have not used here before.',
+  email_address_invalid: "That email address doesn't look right.",
+  validation_failed: 'Check your email and password, then try again.',
+  over_email_send_rate_limit: "We've sent several emails already. Wait an hour, then try again.",
+  over_request_rate_limit: 'Too many tries. Wait a few minutes, then try again.',
+  email_address_not_authorized: "We can't send email to that address yet. around is still being set up.",
+  signup_disabled: 'New accounts are paused right now.',
+}
+
+async function call<T>(path: string, body: unknown, method = 'POST', token?: string): Promise<T> {
+  if (!accountsReady) throw new AppError("Accounts aren't switched on yet.")
+  let res: Response
+  try {
+    res = await fetch(URL_ + path, { method, headers: { apikey: KEY, 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
+  } catch {
+    throw new AppError("You're offline, or around can't be reached. Check your connection and try again.")
+  }
+  const text = await res.text()
+  let data: Record<string, unknown> = {}
+  try { data = text ? (JSON.parse(text) as Record<string, unknown>) : {} } catch { /* handled below */ }
+  if (res.ok) return data as T
+  if (res.status === 401 && token) throw new AppError('signed-out')
+  /* P0001 messages are written by our own database functions for people to read. Anything else stays private. */
+  if (data.code === 'P0001' && typeof data.message === 'string') throw new AppError(data.message)
+  const code = String(data.error_code ?? data.code ?? '')
+  throw new AppError(messages[code] ?? (res.status === 429 ? messages.over_request_rate_limit : undefined) ?? 'Something went wrong on our side. Try again in a moment.')
+}
+
+let refreshing: Promise<void> | null = null
+async function token(): Promise<string> {
+  session ??= read()
+  if (!session) throw new AppError('signed-out')
+  if (session.expires - Date.now() < 60_000) {
+    refreshing ??= (async () => {
+      /* Another tab may have refreshed already. */
+      const latest = read()
+      if (latest && latest.expires - Date.now() > 60_000) { session = latest; return }
+      try {
+        accept(await call<Tokens>('/auth/v1/token?grant_type=refresh_token', { refresh_token: (latest ?? session)?.refresh }))
+      } catch (e) {
+        if (e instanceof AppError && e.message.startsWith("You're offline")) throw e
+        keep(null)
+        throw new AppError('signed-out')
+      }
+    })().finally(() => { refreshing = null })
+    await refreshing
+  }
+  if (!session) throw new AppError('signed-out')
+  return session.access
+}
+
+const home = () => encodeURIComponent(window.location.origin + window.location.pathname)
+export const hasSession = () => accountsReady && (session ??= read()) !== null
+
+/** true: signed in at once. false: they must confirm their email first. */
+export const signUp = async (email: string, password: string) => accept(await call<Tokens>(`/auth/v1/signup?redirect_to=${home()}`, { email, password, data: { adult: true } }))
+export const resend = (email: string) => call(`/auth/v1/resend?redirect_to=${home()}`, { type: 'signup', email })
+export const signIn = async (email: string, password: string) => { accept(await call<Tokens>('/auth/v1/token?grant_type=password', { email, password })) }
+export const forgot = (email: string) => call(`/auth/v1/recover?redirect_to=${home()}`, { email })
+export const setPassword = async (password: string) => call('/auth/v1/user', { password }, 'PUT', await token())
+export async function signOut() {
+  try { await call('/auth/v1/logout?scope=local', undefined, 'POST', await token()) } catch { /* Leaving still works offline. */ }
+  keep(null)
+}
+export const forgetSession = () => keep(null)
+export const rpc = async <T,>(name: string, args: Record<string, unknown> = {}) => call<T>(`/rest/v1/rpc/${name}`, args, 'POST', await token())

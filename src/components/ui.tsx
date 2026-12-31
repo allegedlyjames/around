@@ -4,6 +4,7 @@ import type { Person } from '../data/types'
 import { Icon } from './Icons'
 import type { IconName } from './Icons'
 import { Portrait } from './Portrait'
+import { looks } from '../data/looks'
 
 type Variant = 'primary' | 'secondary' | 'quiet' | 'danger'
 
@@ -66,7 +67,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
 export function Avatar({ person, size = 44, ring = true }: { person: Person; size?: number; ring?: boolean }) {
   return (
     <span aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.42 }} className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-action font-bold text-on-brand ${ring ? 'border-2 border-surface' : ''}`}>
-      {person.look ? <Portrait look={person.look} /> : person.name.charAt(0)}
+      <Portrait look={looks[person.look] ?? looks[0]} />
     </span>
   )
 }
@@ -179,6 +180,3 @@ export function LoadingRows({ rows = 3 }: { rows?: number }) {
   )
 }
 
-export function SampleNote({ children }: { children: ReactNode }) {
-  return <p className="text-small text-muted">{children}</p>
-}

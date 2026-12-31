@@ -1,13 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { rpc } from '../api'
 import { Screen } from '../components/AppShell'
 import { BadgeArt } from '../components/BadgeArt'
-import { Heading } from '../components/cards'
+import { Heading, SignInCard } from '../components/cards'
 import { Icon } from '../components/Icons'
-import { Button, SampleNote, Sheet } from '../components/ui'
+import { Button, Sheet } from '../components/ui'
 import { badges, rarityLabel } from '../data/badges'
-import type { Progress } from '../data/badges'
 import type { BadgeDefinition } from '../data/types'
 import { useApp } from '../state'
+
+interface Progress { value: number; target: number; unlockedAt?: string }
 
 function Bar({ progress }: { progress: Progress }) {
   return (
@@ -18,7 +20,11 @@ function Bar({ progress }: { progress: Progress }) {
 }
 
 export function BadgesScreen() {
-  const { progress } = useApp()
+  const { me, earned: won, checkIns } = useApp()
+  const [counts, setCounts] = useState<Record<string, number>>({})
+  /* Progress is counted by the server. If it can't be reached, badges still show, without counts. */
+  useEffect(() => { if (me) rpc<Record<string, number>>('badge_progress').then(setCounts, () => undefined) }, [me?.id, checkIns.length]) // eslint-disable-line
+  const progress = (b: BadgeDefinition): Progress => ({ value: won[b.id] ? b.rule.target : counts[b.id] ?? 0, target: b.rule.target, ...(won[b.id] ? { unlockedAt: won[b.id] } : {}) })
   const [open, setOpen] = useState<BadgeDefinition | null>(null)
   const all = badges.map((badge) => ({ badge, p: progress(badge) }))
   const earned = all.filter((b) => b.p.unlockedAt).sort((a, b) => (b.p.unlockedAt ?? '').localeCompare(a.p.unlockedAt ?? ''))
@@ -29,7 +35,8 @@ export function BadgesScreen() {
 
   return (
     <Screen title="Badges">
-      {next && (
+      {!me && <SignInCard art={badges[0] && <BadgeArt badge={badges[0]} size={130} />} title="Collect the town" body="Sign up to earn badges for the places you visit." />}
+      {me && next && (
         <button type="button" onClick={() => setOpen(next.badge)} className="flex items-center gap-4 rounded-card bg-brand p-4 text-left text-on-brand">
           <BadgeArt badge={next.badge} size={116} />
           <span className="min-w-0 flex-1">
@@ -49,7 +56,7 @@ export function BadgesScreen() {
         </section>
       )}
       <section>
-        <Heading>Still out there</Heading>
+        <Heading>{earned.length ? 'Still out there' : 'All badges'}</Heading>
         <ul className="grid grid-cols-3 gap-x-2 gap-y-5 sm:grid-cols-4">
           {locked.map(({ badge, p }) => (
             <li key={badge.id}>
@@ -63,7 +70,6 @@ export function BadgesScreen() {
           ))}
         </ul>
       </section>
-      <SampleNote>Progress here comes from check-ins on this phone, so you can try the collection. Real badges are awarded by the server once accounts are live.</SampleNote>
 
       {open && sheet && (
         <Sheet title={secret ? 'A secret badge' : open.name} onClose={() => setOpen(null)}>
@@ -73,7 +79,7 @@ export function BadgesScreen() {
             <div className="rounded-control bg-canvas p-3"><dt className="text-small text-muted">Rarity</dt><dd className="font-bold">{open.hidden ? 'Hidden' : rarityLabel[open.rarity]}</dd></div>
             <div className="rounded-control bg-canvas p-3"><dt className="text-small text-muted">{sheet.unlockedAt ? 'Unlocked' : 'Status'}</dt><dd className="flex items-center gap-1.5 font-bold">{sheet.unlockedAt ? new Date(sheet.unlockedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : <><Icon name="lock" size={16} />Locked</>}</dd></div>
           </dl>
-          {!secret && !sheet.unlockedAt && <div><p className="mb-2 font-semibold">{open.unlock}</p>{open.rule.kind === 'server' ? <p className="text-small text-muted">Starts counting once tips open in Phase 5.</p> : <><Bar progress={sheet} /><p className="mt-1.5 text-small text-muted">{sheet.value} of {sheet.target}</p></>}</div>}
+          {!secret && !sheet.unlockedAt && <div><p className="mb-2 font-semibold">{open.unlock}</p>{open.rule.kind === 'server' ? <p className="text-small text-muted">Starts counting once tips open.</p> : <><Bar progress={sheet} /><p className="mt-1.5 text-small text-muted">{sheet.value} of {sheet.target}</p></>}</div>}
           <Button block variant="secondary" onClick={() => setOpen(null)}>Close</Button>
         </Sheet>
       )}

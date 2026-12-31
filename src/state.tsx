@@ -1,63 +1,18 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { badges, previewProgress } from './data/badges'
-import type { Progress } from './data/badges'
-import { looks } from './data/looks'
-import { friends as sampleFriends, places, requester, sampleCheckIns, sampleReviews, YOU } from './data/sample'
-import type { Audience, BadgeDefinition, CheckIn, Person, Place } from './data/types'
+import { AppError, arrival, forgetSession, hasSession, rpc, signOut as endSession } from './api'
+import { badges } from './data/badges'
+import type { Audience, BadgeDefinition, CheckIn, Person } from './data/types'
 
-/*
-  Preview state. Your own check-ins, likes and profile are kept in this browser only.
-  They earn nothing: points, badges and cooldowns belong to the server.
-*/
-const KEY = 'around.preview.v1'
-export const REPEAT_MINUTES = 60
-const RECENT_MINUTES = 180
 export const NAME_MAX = 24
 export const BIO_MAX = 80
+export const RECENT_MINUTES = 180
 
-export interface Profile { name: string; bio: string; look: number }
+export interface Me extends Person { onboarded: boolean; adult: boolean; joined: string }
+interface Row { id: string; user_id: string; place_id: string; audience: Audience; caption: string; created_at: string }
+interface Remote { profile: Me; saved: string[]; friends: Person[]; incoming: Person[]; blocked: Person[]; points: number; badges: Record<string, string>; mine: Row[]; theirs: Row[] }
 
-interface Saved {
-  checkIns: CheckIn[]
-  saved: string[]
-  liked: string[]
-  request: 'pending' | 'accepted' | 'declined'
-  profile: Profile
-  welcomed: boolean
-}
-
-const blank: Saved = { checkIns: [], saved: [], liked: [], request: 'pending', profile: { name: '', bio: '', look: 6 }, welcomed: false }
-const placeMap = new Map(places.map((p) => [p.id, p]))
-export const placeById = (id: string): Place | undefined => placeMap.get(id)
-
-const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '')
-const ids = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : [])
-
-function isCheckIn(v: unknown): v is CheckIn {
-  if (typeof v !== 'object' || v === null) return false
-  const c = v as Record<string, unknown>
-  return typeof c.id === 'string' && c.personId === YOU && typeof c.placeId === 'string' && placeMap.has(c.placeId) && typeof c.at === 'string' && !Number.isNaN(Date.parse(c.at)) && (c.audience === 'friends' || c.audience === 'private') && (c.caption === undefined || typeof c.caption === 'string') && (c.photo === undefined || (typeof c.photo === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(c.photo))) && c.likedBy === undefined && c.comments === undefined && c.photoId === undefined
-}
-
-/* Stored data can be edited by anyone with the phone, so check it on the way in. */
-function load(): Saved {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Record<string, unknown> | null
-    if (typeof raw !== 'object' || raw === null) return blank
-    const p = (typeof raw.profile === 'object' && raw.profile !== null ? raw.profile : {}) as Record<string, unknown>
-    return {
-      checkIns: Array.isArray(raw.checkIns) ? raw.checkIns.filter(isCheckIn) : [],
-      saved: ids(raw.saved).filter((s) => placeMap.has(s)),
-      liked: ids(raw.liked),
-      request: raw.request === 'accepted' || raw.request === 'declined' ? raw.request : 'pending',
-      profile: { name: text(p.name, NAME_MAX), bio: text(p.bio, BIO_MAX), look: typeof p.look === 'number' && looks[p.look] ? p.look : 6 },
-      welcomed: raw.welcomed === true,
-    }
-  } catch {
-    return blank
-  }
-}
+const toCheckIn = (r: Row): CheckIn => ({ id: r.id, personId: r.user_id, placeId: r.place_id, at: r.created_at, audience: r.audience, caption: r.caption })
 
 export const minutesSince = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60_000))
 export function timeAgo(iso: string): string {
@@ -71,103 +26,120 @@ export function timeAgo(iso: string): string {
   return `${Math.floor(d / 7)} weeks ago`
 }
 
-/** Averages only the reviews we can show. No reviews means no rating. */
-export function ratingOf(placeId: string): { stars: number; count: number } | null {
-  const all = sampleReviews.filter((r) => r.placeId === placeId)
-  return all.length ? { stars: all.reduce((n, r) => n + r.stars, 0) / all.length, count: all.length } : null
-}
-
-interface AppState extends Saved {
-  you: Person
+interface AppState {
+  /** starting: checking for a session. guest: browsing. in: signed in. recovery: choosing a new password. failed: signed in, but the server can't be reached. */
+  status: 'starting' | 'guest' | 'in' | 'recovery' | 'failed'
+  problem: string
+  me: Me | null
+  saved: string[]
   friends: Person[]
-  person: (id: string) => Person
+  incoming: Person[]
+  blocked: Person[]
+  points: number
+  earned: Record<string, string>
+  checkIns: CheckIn[]
   feed: CheckIn[]
+  person: (id: string) => Person | undefined
   peopleAt: (placeId: string) => Person[]
-  progress: (badge: BadgeDefinition) => Progress
-  checkIn: (entry: { placeId: string; audience: Audience; caption: string; photo?: string }) => BadgeDefinition[]
-  removeCheckIn: (id: string) => void
-  clearAll: () => void
+  refresh: () => Promise<void>
+  /** Runs a change on the server, reloads, and reports any problem. Resolves false if it failed. */
+  act: (work: () => Promise<unknown>, done?: string) => Promise<boolean>
   toggleSaved: (placeId: string) => void
-  toggleLike: (checkInId: string) => void
-  answerRequest: (answer: 'accepted' | 'declined') => void
-  setProfile: (p: Profile) => void
-  setWelcomed: (v: boolean) => void
+  checkIn: (placeId: string, audience: Audience, caption: string) => Promise<{ points: number; badges: BadgeDefinition[] }>
+  signOut: () => Promise<void>
   toast: string | null
   say: (message: string) => void
 }
 
 const Ctx = createContext<AppState | null>(null)
-const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
-
-const hadCompany = (c: CheckIn) =>
-  sampleCheckIns.some((s) => s.placeId === c.placeId && s.personId !== requester.id && Date.parse(c.at) >= Date.parse(s.at) && Date.parse(c.at) - Date.parse(s.at) < RECENT_MINUTES * 60_000)
-const progressFor = (badge: BadgeDefinition, mine: CheckIn[]) => previewProgress(badge, mine, placeById, hadCompany)
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<Saved>(load)
+  const [remote, setRemote] = useState<Remote | null>(null)
+  const [status, setStatus] = useState<AppState['status']>(() => (arrival === 'recovery' ? 'recovery' : hasSession() ? 'starting' : 'guest'))
+  const [problem, setProblem] = useState('')
   const [toast, setToast] = useState<string | null>(null)
   const timer = useRef(0)
 
-  const say = (message: string) => {
+  const say = useCallback((message: string) => {
     setToast(message)
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setToast(null), 3200)
-  }
+    timer.current = window.setTimeout(() => setToast(null), 4200)
+  }, [])
+
+  const leave = useCallback(() => {
+    forgetSession()
+    setRemote(null)
+    setStatus('guest')
+  }, [])
+
+  const refresh = useCallback(async () => {
+    try {
+      setRemote(await rpc<Remote>('my_state'))
+      setStatus('in')
+    } catch (e) {
+      if (e instanceof AppError && e.message === 'signed-out') return leave()
+      setProblem(e instanceof AppError ? e.message : 'Something went wrong. Try again.')
+      setStatus((s) => (s === 'in' ? s : 'failed'))
+    }
+  }, [leave])
 
   useEffect(() => {
+    if (arrival === 'expired') say('That link has expired or was already used. Ask for a new one.')
+    if (arrival !== 'recovery' && hasSession()) void refresh()
+  }, [refresh, say])
+
+  const act = useCallback(async (work: () => Promise<unknown>, done?: string) => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(data))
-    } catch {
-      setToast("This phone's storage is full or blocked, so changes last until you close around.")
+      await work()
+      await refresh()
+      if (done) say(done)
+      return true
+    } catch (e) {
+      if (e instanceof AppError && e.message === 'signed-out') {
+        leave()
+        say('You were signed out. Sign in to carry on.')
+      } else say(e instanceof AppError ? e.message : 'Something went wrong. Try again.')
+      return false
     }
-  }, [data])
+  }, [refresh, say, leave])
 
-  const you: Person = useMemo(() => ({ id: YOU, name: data.profile.name || 'You', bio: data.profile.bio, look: looks[data.profile.look], favourites: data.saved, badges: [] }), [data.profile, data.saved])
-  const friends = useMemo(() => (data.request === 'accepted' ? [...sampleFriends, requester] : sampleFriends), [data.request])
-  const people = useMemo(() => new Map([...friends, requester, you].map((p) => [p.id, p])), [friends, you])
-  const person = (id: string) => people.get(id) ?? you
+  const lists = useMemo(() => {
+    const checkIns = (remote?.mine ?? []).map(toCheckIn)
+    const feed = [...checkIns, ...(remote?.theirs ?? []).map(toCheckIn)].sort((a, b) => b.at.localeCompare(a.at))
+    const people = new Map<string, Person>()
+    for (const p of [...(remote?.friends ?? []), ...(remote ? [remote.profile] : [])]) people.set(p.id, p)
+    return { checkIns, feed, people }
+  }, [remote])
 
-  const feed = useMemo(() => {
-    const visible = new Set(friends.map((f) => f.id))
-    return [...data.checkIns, ...sampleCheckIns.filter((c) => visible.has(c.personId))].sort((a, b) => b.at.localeCompare(a.at))
-  }, [data.checkIns, friends])
-
-  /* "There" means a check-in within three hours. It is never a live position. */
-  const recent = useMemo(() => {
-    const map = new Map<string, Person[]>()
-    for (const c of feed) {
-      const who = people.get(c.personId)
-      if (!who || minutesSince(c.at) >= RECENT_MINUTES) continue
-      const list = map.get(c.placeId) ?? []
-      if (!list.includes(who)) map.set(c.placeId, [...list, who])
-    }
-    return map
-  }, [feed, people])
-
+  const saved = remote?.saved ?? []
   const value: AppState = {
-    ...data,
-    you,
-    friends,
-    person,
-    feed,
-    toast,
-    say,
-    peopleAt: (id) => recent.get(id) ?? [],
-    progress: (badge) => progressFor(badge, data.checkIns),
-    checkIn: ({ placeId, audience, caption, photo }) => {
-      const words = caption.trim()
-      const entry: CheckIn = { id: `${Date.now()}-${placeId}`, personId: YOU, placeId, at: new Date().toISOString(), audience, ...(words ? { caption: words } : {}), ...(photo ? { photo } : {}) }
-      const after = [entry, ...data.checkIns]
-      setData((d) => ({ ...d, checkIns: [entry, ...d.checkIns] }))
-      return badges.filter((b) => !progressFor(b, data.checkIns).unlockedAt && progressFor(b, after).unlockedAt)
+    status, problem, toast, say, refresh, act,
+    me: remote?.profile ?? null,
+    saved,
+    friends: remote?.friends ?? [],
+    incoming: remote?.incoming ?? [],
+    blocked: remote?.blocked ?? [],
+    points: remote?.points ?? 0,
+    earned: remote?.badges ?? {},
+    checkIns: lists.checkIns,
+    feed: lists.feed,
+    person: (id) => lists.people.get(id),
+    /* "There" means a check-in within three hours. It is never a live position. */
+    peopleAt: (placeId) => [...new Set(lists.feed.filter((c) => c.placeId === placeId && minutesSince(c.at) < RECENT_MINUTES).map((c) => c.personId))].flatMap((id) => lists.people.get(id) ?? []),
+    toggleSaved: (place) => {
+      const keep = !saved.includes(place)
+      setRemote((r) => r && { ...r, saved: keep ? [place, ...r.saved] : r.saved.filter((s) => s !== place) })
+      void act(() => rpc('set_saved', { place, keep }), keep ? 'Saved' : 'Removed from saved places')
     },
-    removeCheckIn: (id) => setData((d) => ({ ...d, checkIns: d.checkIns.filter((c) => c.id !== id) })),
-    clearAll: () => setData((d) => ({ ...blank, welcomed: d.welcomed })),
-    toggleSaved: (id) => setData((d) => ({ ...d, saved: flip(d.saved, id) })),
-    toggleLike: (id) => setData((d) => ({ ...d, liked: flip(d.liked, id) })),
-    answerRequest: (request) => setData((d) => ({ ...d, request })),
-    setProfile: (profile) => setData((d) => ({ ...d, profile })),
-    setWelcomed: (welcomed) => setData((d) => ({ ...d, welcomed })),
+    checkIn: async (place, audience, caption) => {
+      const won = await rpc<{ points: number; badges: string[] }>('check_in', { place, audience, caption })
+      await refresh()
+      return { points: won.points, badges: badges.filter((b) => won.badges.includes(b.id)) }
+    },
+    signOut: async () => {
+      await endSession()
+      leave()
+    },
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

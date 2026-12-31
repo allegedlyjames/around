@@ -1,6 +1,6 @@
 import type { Look } from './types'
 
-/* The first six are the sample friends. Any of them can be picked in Edit profile. */
+/* Drawn portraits people can pick for their profile. */
 export const looks: [Look, ...Look[]] = [
   { hair: 'waves', skin: '#c98d62', hairColour: '#3a2219', shirt: '#d9573f', backdrop: '#f7c873' },
   { hair: 'curls', skin: '#8a5636', hairColour: '#1c1411', shirt: '#f4ead6', backdrop: '#4f97f2', beard: true },
