@@ -2,7 +2,7 @@ import { useId } from 'react'
 import type { ReactNode } from 'react'
 import type { HairStyle, Look } from '../data/types'
 
-/* Portraits are drawn from parts, so sample friends never borrow a real person's face. */
+/* Portraits are drawn from parts, so nobody borrows a real person's face. */
 const behind: Partial<Record<HairStyle, string>> = {
   waves: 'M28 48C23 22 38 15 51 15s28 10 24 34c-2 13 6 20 1 30-7 6-15 1-15-11H40c0 11-8 17-16 11-6-9 4-18 4-31z',
   bob: 'M29 60C24 30 34 17 50 17s26 13 21 43c-3 8-9 7-11 2H40c-2 5-8 6-11-2z',

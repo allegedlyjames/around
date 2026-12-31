@@ -10,7 +10,7 @@ const server = createServer((q, r) => {
   if (f.includes('..') || !existsSync(f)) return r.writeHead(404).end()
   r.writeHead(200, { 'Content-Type': types[extname(f)] ?? 'text/plain', 'Content-Security-Policy': csp }).end(readFileSync(f))
 }).listen(4180)
-const browser = await chromium.launch()
+const browser = await chromium.launch({ channel: 'chrome' })
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
 const errors = []
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))

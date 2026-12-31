@@ -30,8 +30,7 @@ jobs:
           for f in supabase/test-stub.sql supabase/setup.sql supabase/test.sql; do psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f "$f"; done
       - name: Offline and security headers, in a real browser
         run: |
-          npx --yes playwright@1.57.0 install --with-deps chromium >/dev/null
-          npm install --no-save playwright@1.57.0 >/dev/null
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --no-save playwright >/dev/null
           node scripts/smoke.mjs
       - name: Keep exact package versions
         run: |
