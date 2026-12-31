@@ -12,6 +12,7 @@ import { Stamp } from '../components/Stamp'
 import { MiniMap } from '../components/TownMap'
 import { Avatar, Button, Card, FounderMark, IconButton, Modal, Sheet } from '../components/ui'
 import { badges } from '../data/badges'
+import { CONTACT } from '../data/contact'
 import { categories, collections, placeById, places } from '../data/places'
 import type { Place } from '../data/types'
 import { back, go, useScrollMemory } from '../router'
@@ -28,8 +29,9 @@ function About() {
       <Heading>About around</Heading>
       <Card className="divide-y divide-line overflow-hidden">
         <button type="button" className={row} onClick={() => go('help')}>Help and credits<Icon name="chevron" size={18} /></button>
-        <button type="button" className={row} onClick={() => go('privacy')}>Privacy<Icon name="chevron" size={18} /></button>
-        <button type="button" className={row} onClick={() => go('terms')}>Terms<Icon name="chevron" size={18} /></button>
+        <button type="button" className={row} onClick={() => go('privacy')}>Privacy notice<Icon name="chevron" size={18} /></button>
+        <button type="button" className={row} onClick={() => go('terms')}>Terms and conditions<Icon name="chevron" size={18} /></button>
+        <a className={row} href={`mailto:${CONTACT}`}><span>Contact us<span className="block text-small font-normal break-all text-muted">{CONTACT}</span></span><Icon name="chevron" size={18} /></a>
       </Card>
     </section>
   )

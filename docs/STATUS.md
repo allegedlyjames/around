@@ -16,7 +16,8 @@ HSTS and frame-ancestors aren't available there; the app refuses to run inside a
 
 ## Before opening to the public
 - Email: Supabase's built-in sender is for testing only and won't reach the public. Connect a proper email sender.
-- Privacy notice and terms are drafts. Alberta's PIPA and Canada's PIPEDA need a review, and a contact address.
+- The privacy notice and terms are complete and match what the app does, but no lawyer has reviewed them.
+  Contact address and date: `src/data/contact.ts`. Answer access requests within 45 days.
 - Turn on leaked-password protection (paid plan) or a CAPTCHA in Supabase if sign-ups are abused.
 - Free Supabase projects pause after a week without activity.
 

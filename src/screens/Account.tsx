@@ -99,7 +99,7 @@ export function SignUp() {
         <Problem>{problem}</Problem>
         <Button type="submit" block disabled={busy || !api.accountsReady}>{busy ? 'Creating your account…' : 'Create account'}</Button>
       </form>
-      <p className="text-small text-muted">By creating an account you agree to the <TextLink inline to="terms">terms</TextLink> and <TextLink inline to="privacy">privacy notice</TextLink>.</p>
+      <p className="text-small text-muted">By creating an account you agree to the <TextLink inline to="terms">terms and conditions</TextLink> and <TextLink inline to="privacy">privacy notice</TextLink>.</p>
       <p>Already have an account? <TextLink to="sign-in">Sign in</TextLink></p>
     </Frame>
   )

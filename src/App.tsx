@@ -15,7 +15,7 @@ import { BadgesScreen } from './screens/BadgesScreen'
 import { CheckInScreen } from './screens/CheckInScreen'
 import { CollectionScreen, ExploreScreen } from './screens/ExploreScreen'
 import { FriendScreen, FriendsScreen } from './screens/FriendsScreen'
-import { Help, Privacy, Terms } from './screens/Legal'
+import { Help, Mail, Privacy, Terms } from './screens/Legal'
 import { ConsoleScreen } from './screens/ConsoleScreen'
 import { ModerationScreen } from './screens/ModerationScreen'
 import { NotificationsScreen } from './screens/NotificationsScreen'
@@ -78,7 +78,7 @@ export function App() {
   const page = (content: ReactNode) => <><TownArt />{content}{say}</>
 
   if (status === 'starting') return page(<main className="on-brand grid h-dvh place-items-center bg-brand text-on-brand"><span role="status" aria-label="Loading around"><Mark size={96} /></span></main>)
-  if (status === 'failed') return page(<main className="grid h-dvh place-items-center bg-surface"><div><ErrorState title="around can't load your account" body={problem} onRetry={() => void refresh()} /><Button variant="quiet" block onClick={() => void signOut()}>Sign out</Button></div></main>)
+  if (status === 'failed') return page(<main className="grid h-dvh place-items-center bg-surface"><div><ErrorState title="around can't load your account" body={problem} onRetry={() => void refresh()} /><p className="px-6 text-center text-small text-muted">Need help? <Mail about="Help with my account" /></p><Button variant="quiet" block onClick={() => void signOut()}>Sign out</Button></div></main>)
   if (status === 'recovery') return page(<NewPassword />)
   if (me && !me.username) return page(<ProfileSetup />)
   if (me && !me.onboarded) return page(<Onboarding replay={false} onDone={() => go('map')} />)
