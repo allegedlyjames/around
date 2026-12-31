@@ -1,0 +1,83 @@
+/*
+  around design tokens. Every colour in the app comes from this file.
+  1. Brand palette: the six official colours plus one accessible blue.
+  2. Roles: what each colour is for. A dark theme only needs to redefine these,
+     in a [data-theme='dark'] block.
+  3. @theme: exposes the roles to Tailwind (bg-surface, text-muted, ...).
+*/
+:root {
+  color-scheme: light;
+
+  --around-navy: #142b4d;
+  --around-blue: #2878e8;
+  --around-sky: #66b9f5;
+  --around-ice: #eaf2fc;
+  --around-white: #ffffff;
+  --around-ink: #101b2c;
+  /* around blue, darkened just enough for white or small text (WCAG AA). */
+  --around-blue-text: #1c66d1;
+
+  --role-brand: var(--around-navy);
+  --role-brand-raised: #1f3b65;
+  --role-on-brand: var(--around-white);
+  --role-on-brand-muted: #b9cbe4;
+  --role-action: var(--around-blue-text);
+  --role-action-pressed: #1553ae;
+  --role-accent: var(--around-blue);
+  --role-highlight: var(--around-sky);
+  --role-canvas: var(--around-ice);
+  --role-surface: var(--around-white);
+  --role-text: var(--around-ink);
+  --role-muted: #4d5f78;
+  --role-line: #d3dfee;
+  --role-danger: #b3261e;
+
+  --role-map-land: #e3ecf7;
+  --role-map-block: #d6e2f1;
+  --role-map-road: #ffffff;
+  --role-map-water: #a8d6f8;
+  --role-map-park: #cde5d8;
+  --role-map-rail: #8ea3c0;
+
+  --glow-on-brand: 0 0 16px rgb(102 185 245 / 0.55);
+  --glow-on-surface: 0 0 14px rgb(102 185 245 / 0.6);
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-brand: var(--role-brand);
+  --color-brand-raised: var(--role-brand-raised);
+  --color-on-brand: var(--role-on-brand);
+  --color-on-brand-muted: var(--role-on-brand-muted);
+  --color-action: var(--role-action);
+  --color-action-pressed: var(--role-action-pressed);
+  --color-accent: var(--role-accent);
+  --color-highlight: var(--role-highlight);
+  --color-canvas: var(--role-canvas);
+  --color-surface: var(--role-surface);
+  --color-text: var(--role-text);
+  --color-muted: var(--role-muted);
+  --color-line: var(--role-line);
+  --color-danger: var(--role-danger);
+  --color-map-land: var(--role-map-land);
+
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.4;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5;
+  --text-title: 1.1875rem;
+  --text-title--line-height: 1.25;
+  --text-display: 1.625rem;
+  --text-display--line-height: 1.15;
+
+  --radius-control: 0.625rem;
+  --radius-card: 0.875rem;
+  --radius-sheet: 1.25rem;
+
+  --shadow-float: 0 2px 10px rgb(20 43 77 / 0.16);
+  --shadow-sheet: 0 -4px 24px rgb(20 43 77 / 0.14);
+}
