@@ -5,7 +5,8 @@ import { CategoryTile } from '../components/MapMarker'
 import { Cover, Photo } from '../components/Photo'
 import { Button, Card, IconButton } from '../components/ui'
 import { categories, collections, listed, placeById, places } from '../data/places'
-import { town } from '../data/towns'
+import { town, visiting } from '../data/towns'
+import { TownSwitch } from '../components/TownSwitch'
 import { MiniMap } from '../components/TownMap'
 import type { CategoryId, Collection } from '../data/types'
 import { back, go, useScrollMemory } from '../router'
@@ -26,13 +27,14 @@ export function ExploreScreen({ onCategory }: { onCategory: (c: CategoryId) => v
         {town.id === 'westlock' ? <Photo id="elevator" size="wide" eager /> : <MiniMap places={[]} centre={town.home} zoom={0.45} label="" />}
         <span className="scrim absolute inset-0" />
         <div className="absolute inset-x-4 bottom-4">
-          <h2 className="text-[2.125rem] leading-[1.02] font-extrabold tracking-tight text-balance">This is {town.name}</h2>
+          {visiting && <p className="font-semibold">You're visiting</p>}<h2 className="text-[2.125rem] leading-[1.02] font-extrabold tracking-tight text-balance">This is {town.name}</h2>
           <p className="mt-1.5">{places.length} places to see, eat, skate and wander.</p>
         </div>
         </div>
         {town.id === 'westlock' ? <p className="px-4 pt-2 text-small text-muted">The town's last wooden grain elevator, 2013. <a href="https://www.flickr.com/photos/wilsonhui/10119990274" target="_blank" rel="noreferrer" className="underline">Photo by Wilson Hui</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noreferrer" className="underline">CC BY 2.0</a>, cropped</p> : <p className="px-4 pt-2 text-small text-muted">Drawn from the real street map, until we have a photo of {town.name} we may use.</p>}
       </header>
 
+      <div><TownSwitch /></div>
       {visited.length > 0 && <section><Heading>Where your friends went</Heading><div className="carousel -mx-4 px-4">{visited.map((p) => <PlaceCard key={p.id} place={p} />)}</div></section>}
 
       <section>

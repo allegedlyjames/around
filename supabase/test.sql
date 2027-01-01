@@ -247,6 +247,7 @@ select t.be('00000000-0000-0000-0000-0000000000d4'); select public.save_profile(
 select t.fails('moving to a town that does not exist', $$select public.save_profile('zed', 'Zed', '', 1, false, 'atlantis')$$);
 select public.save_profile('zed', 'Zed', '', 1, false, 'barrhead'); select t.ok('switching town', public.my_state() -> 'profile' ->> 'town' = 'barrhead');
 select public.save_profile('zed', 'Zed', '', 1); select t.ok('an older app that says nothing about towns changes nothing', public.my_state() -> 'profile' ->> 'town' = 'barrhead');
+select public.check_in('kerris', 'private', 'visiting'); select t.ok('a visitor checks in elsewhere and keeps their home', (select count(*) = 1 from public.checkins where place_id = 'kerris' and user_id = auth.uid()) and public.my_state() -> 'profile' ->> 'town' = 'barrhead');
 -- nobody is findable until they say so
 select t.ok('hidden by default: search', public.find_people('dana') = '[]' and public.find_people('dana_w') = '[]');
 select t.ok('hidden by default: suggestions', public.people_home()::text not like '%dana%');

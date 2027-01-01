@@ -8,6 +8,7 @@ import { listNames, nameOf, PlaceRow, SaveButton } from '../components/cards'
 import { TownMap } from '../components/TownMap'
 import { Avatar, AvatarStack, Button, EmptyState, IconButton } from '../components/ui'
 import { categories, listed, placeById, places, toMap } from '../data/places'
+import { TownSwitch, VisitBar } from '../components/TownSwitch'
 import { town } from '../data/towns'
 import type { CategoryId } from '../data/types'
 import { go } from '../router'
@@ -38,10 +39,10 @@ export function MapScreen({ category, setCategory, selected, setSelected, onChec
     <div className="flex h-full flex-col">
       <header className="on-brand z-10 bg-brand pt-[env(safe-area-inset-top)] text-on-brand">
         <div className="flex h-14 items-center justify-between pr-2 pl-4">
-          <h1><Wordmark height={27} /></h1>
+          <span className="flex min-w-0 flex-1 items-center gap-1"><h1 className="shrink-0"><Wordmark height={27} /></h1><TownSwitch dark /></span>
           <span className="flex items-center">
             {me && <span className="relative"><IconButton icon="bell" label={unread ? `Notifications, ${unread} new` : 'Notifications'} onClick={() => go('notifications')} />{unread > 0 && <span className="pointer-events-none absolute top-1.5 right-1.5 size-3 rounded-full border-2 border-brand bg-highlight" />}</span>}
-            <button type="button" onClick={() => go('activity')} className="flex min-h-11 items-center gap-2 rounded-control px-3 font-semibold"><Icon name="activity" size={22} />Activity</button>
+            <button type="button" onClick={() => go('activity')} className="grid size-11 place-items-center rounded-control"><Icon name="activity" size={22} /><span className="sr-only">Activity</span></button>
           </span>
         </div>
         <div className="px-4 pb-3">
@@ -51,6 +52,7 @@ export function MapScreen({ category, setCategory, selected, setSelected, onChec
             {query && <IconButton icon="close" label="Clear search" onClick={() => { setQuery(''); setOpen(false) }} />}
           </div>
         </div>
+        <VisitBar />
         {announcement && <p role="status" className="bg-highlight px-4 py-2 text-small font-semibold text-brand">{announcement}</p>}
       </header>
 

@@ -20,7 +20,7 @@ export function SuggestPlace() {
   const [owner, setOwner] = useState(false)
   const send = (e: SyntheticEvent) => {
     e.preventDefault()
-    void act(() => rpc('suggest_place', { name, category, address, note, owner }), "Thanks. We'll check it before it goes on the map.").then((ok) => { if (ok) { setOpen(false); setName(''); setAddress(''); setNote('') } })
+    void act(() => rpc('suggest_place', { name, category, address, note, owner, in_town: town.id }), "Thanks. We'll check it before it goes on the map.").then((ok) => { if (ok) { setOpen(false); setName(''); setAddress(''); setNote('') } })
   }
   return (
     <>

@@ -8,7 +8,7 @@ import { PictureSheet } from '../components/PictureSheet'
 import { MiniMap } from '../components/TownMap'
 import { AvatarStack, Button, Card, IconButton } from '../components/ui'
 import { places } from '../data/places'
-import { town, townNamed } from '../data/towns'
+import { town, townNamed, visitTown } from '../data/towns'
 import type { Place } from '../data/types'
 import { back, go, useScrollMemory } from '../router'
 import { useApp } from '../state'
@@ -107,7 +107,7 @@ export function PlaceScreen({ place, onCheckIn, onShowMap }: { place: Place; onC
             </section>
             <section>
               <Heading>On the map</Heading>
-              {place.rural || place.town !== town.id ? <p className="text-muted">{place.town !== town.id ? `This is in ${townNamed(place.town)?.name ?? 'another town'}, so it isn't on your ${town.name} map.` : `This is out in the ${place.locality}, past the edge of the town map.`} Use Directions to find it.</p> : <Card className="overflow-hidden">
+              {place.rural || place.town !== town.id ? <p className="text-muted">{place.town !== town.id ? `This is in ${townNamed(place.town)?.name ?? 'another town'}, so it isn't on your ${town.name} map.` : `This is out in the ${place.locality}, past the edge of the town map.`} Use Directions to find it.{place.town !== town.id && <> You can still check in when you're there. <button type="button" onClick={() => visitTown(place.town)} className="py-1 font-semibold text-action underline underline-offset-2">Open the {townNamed(place.town)?.name} map</button></>}</p> : <Card className="overflow-hidden">
                 <button type="button" onClick={onShowMap} aria-label={`Show ${place.name} on the map`} className="block h-40 w-full"><MiniMap places={[place]} centre={place} zoom={0.36} label={`Map around ${place.name}`} /></button>
               </Card>}
             </section>

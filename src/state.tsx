@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { accountsReady, AppError, arrival, forgetSession, hasSession, removePhotos, rpc, shrink, signOut as endSession, upload, visit } from './api'
 import { badges, forTown, updateBadges } from './data/badges'
 import { updatePlaces } from './data/places'
-import { openTown, town } from './data/towns'
+import { endVisit, openTown, town } from './data/towns'
 import type { Audience, BadgeDefinition, CategoryId, CheckIn, Comment, Person } from './data/types'
 
 export const NAME_MAX = 24
@@ -240,6 +240,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     signOut: async (everywhere = false) => {
       await endSession(everywhere)
+      endVisit()
       leave()
     },
   }

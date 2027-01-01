@@ -6,7 +6,7 @@ import { Blank, Heading, nameOf } from '../components/cards'
 import { Icon } from '../components/Icons'
 import { Spot } from '../components/PlaceArt'
 import { Avatar, Button, Card, ErrorState, FounderMark, IconButton, LoadingRows } from '../components/ui'
-import { town, townNamed } from '../data/towns'
+import { homeTown, townNamed } from '../data/towns'
 import type { Person } from '../data/types'
 import { back, go } from '../router'
 import { useApp } from '../state'
@@ -75,7 +75,7 @@ export function PeopleScreen() {
   /* Nobody shows twice. */
   const seen = new Set<string>()
   const once = (list: Found[]) => list.filter((p) => !seen.has(p.id) && seen.add(p.id))
-  const groups: [string, Found[]][] = home ? [['Friends of your friends', once(home.mutual)], [`In ${town.name}`, once(home.town)], ['New on around', once(home.new)]] : []
+  const groups: [string, Found[]][] = home ? [['Friends of your friends', once(home.mutual)], [`In ${homeTown.name}`, once(home.town)], ['New on around', once(home.new)]] : []
   const some = groups.some(([, list]) => list.length)
   const list = (people: Found[]): ReactNode => <Card className="divide-y divide-line overflow-hidden">{people.map((p) => <PersonRow key={p.id} person={p} onChange={change(p.id)} />)}</Card>
   return (

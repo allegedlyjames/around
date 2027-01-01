@@ -43,3 +43,7 @@ of a review or tip, never the time. Profile has Make everything private.
 
 ## Adding a moderator
 Founder console, People, pick the person, Make moderator.
+
+## Towns
+
+Home is on the account; visiting another town is only on the phone (`around.visit`). The server allows check-ins at any listed place in any town.

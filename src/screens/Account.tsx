@@ -6,7 +6,7 @@ import { Icon } from '../components/Icons'
 import { Portrait } from '../components/Portrait'
 import { Town } from './Welcome'
 import { Button } from '../components/ui'
-import { openTown, town as here, towns } from '../data/towns'
+import { homeTown as here, openTown, towns } from '../data/towns'
 import { looks } from '../data/looks'
 import { back, go } from '../router'
 import type { Screen } from '../router'
@@ -196,7 +196,7 @@ export function ProfileForm({ onSaved, button, first = false }: { onSaved: () =>
       <Field label="Name" autoComplete="nickname" maxLength={NAME_MAX} value={name} hint="What your friends call you." onChange={(e: ChangeEvent<HTMLInputElement>) => setName(e.target.value)} />
       <Field label="Username" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} value={username} hint="Friends add you with this. Letters, numbers and underscores." onChange={(e: ChangeEvent<HTMLInputElement>) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))} />
       <label className="font-semibold">About you<textarea rows={3} maxLength={BIO_MAX} value={bio} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setBio(e.target.value)} className="mt-1.5 block w-full resize-none rounded-control border border-muted bg-surface p-3 font-normal" /><span className="mt-1 block text-small font-normal text-muted">Optional. Anyone who can open your profile sees it.</span></label>
-      <TownPicker value={town} onChange={setTown} hint={!first && town !== here.id ? 'around restarts in this town when you save. Your friends, badges and points come with you.' : first ? 'You can change it later in Edit profile.' : 'Pick another town to open its map and places.'} />
+      <TownPicker value={town} onChange={setTown} hint={!first && town !== here.id ? 'This becomes your home and around restarts there. Your friends, badges and points come with you.' : first ? 'You can change it later in Edit profile.' : 'The town you live in. To check in somewhere else for a day, tap the town name on the map instead.'} />
       {first && <label className="flex items-start gap-3 rounded-card border border-line bg-surface p-4"><input type="checkbox" checked={findable} onChange={(e: ChangeEvent<HTMLInputElement>) => setFindable(e.target.checked)} className="mt-0.5 size-5 shrink-0" /><span><span className="font-semibold">Let people on around find me</span><span className="block text-small text-muted">Members can find your name in People search and see how many friends you share. Leave it off and only someone who knows your exact username can ask to be friends.</span></span></label>}
       {!me?.adult && <label className="flex min-h-11 items-center gap-2.5 font-semibold"><input type="checkbox" checked={adult} onChange={(e: ChangeEvent<HTMLInputElement>) => setAdult(e.target.checked)} className="size-5" />I'm 18 or older</label>}
       <Problem>{problem}</Problem>

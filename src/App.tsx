@@ -7,7 +7,8 @@ import { TownArt } from './components/TownMap'
 import { Button, EmptyState, ErrorState, Sheet } from './components/ui'
 import { Mark } from './components/Brand'
 import { everyCollection, placeById, toMap } from './data/places'
-import { town } from './data/towns'
+import { town, townAt, visitTown } from './data/towns'
+import type { Town } from './data/towns'
 import type { CategoryId } from './data/types'
 import { go, useRoute } from './router'
 import type { Route } from './router'
@@ -36,6 +37,7 @@ const Missing = () => <div className="grid h-full place-items-center"><EmptyStat
 function LocateSheet({ onClose, onFound }: { onClose: () => void; onFound: (at: { x: number; y: number }) => void }) {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
+  const [other, setOther] = useState<Town | null>(null)
   const ask = () => {
     if (!('geolocation' in navigator)) return setProblem("This browser can't find your location. You can still search the map.")
     setBusy(true)
@@ -43,6 +45,8 @@ function LocateSheet({ onClose, onFound }: { onClose: () => void; onFound: (at: 
       ({ coords }) => {
         const at = toMap(coords.latitude, coords.longitude)
         setBusy(false)
+        const there = townAt(coords.latitude, coords.longitude)
+        if (there && there.id !== town.id) return setOther(there)
         if (Math.hypot(at.x, at.y) > 6000) return setProblem(`You're outside ${town.name}, so the map will stay on the town.`)
         onFound(at)
       },
@@ -57,6 +61,7 @@ function LocateSheet({ onClose, onFound }: { onClose: () => void; onFound: (at: 
     <Sheet title="Find me on the map" onClose={onClose}>
       <p>around will ask your phone where you are, once, to show you on the map and list the closest places.</p>
       <p className="text-muted">Your position stays on this phone. This doesn't send it to around or show it to friends.</p>
+      {other && <><p role="status" className="rounded-control bg-canvas p-3 font-semibold">You're in {other.name}. Open its map to see what's close and check in. Your home town stays the same.</p><Button onClick={() => visitTown(other.id, 'check-in')}>Visit {other.name}</Button></>}
       {problem && <p role="alert" className="rounded-control bg-canvas p-3 font-semibold">{problem}</p>}
       <div className="grid grid-cols-2 gap-3"><Button variant="secondary" onClick={onClose}>{problem ? 'Close' : 'Not now'}</Button><Button disabled={busy} onClick={ask}>{busy ? 'Looking…' : 'Use my location'}</Button></div>
     </Sheet>

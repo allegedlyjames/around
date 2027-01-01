@@ -921,13 +921,14 @@ create or replace function private.switched_on(what text) returns boolean langua
   select coalesce((select value = 'true' from private.app_config where key = what), true);
 $$;
 
-create or replace function public.suggest_place(name text, category text, address text, note text default '', owner boolean default false) returns void language plpgsql security definer set search_path = '' as $$
+drop function if exists public.suggest_place(text, text, text, text, boolean);
+create or replace function public.suggest_place(name text, category text, address text, note text default '', owner boolean default false, in_town text default null) returns void language plpgsql security definer set search_path = '' as $$
 declare me uuid := private.me();
 begin
   if not private.switched_on('suggestions_on') then raise exception 'Suggestions are closed for now.' using errcode = 'P0001'; end if;
   if (select count(*) from public.place_suggestions g where g.user_id = me and g.created_at > now() - interval '24 hours') >= 5 then raise exception 'That''s five today. Try again tomorrow.' using errcode = 'P0001'; end if;
   if char_length(trim(name)) not between 2 and 60 or char_length(trim(address)) not between 3 and 80 or char_length(note) > 400 then raise exception 'Add a name and a street address.' using errcode = 'P0001'; end if;
-  insert into public.place_suggestions (user_id, town, name, category, address, note, owner) values (me, (select town from public.profiles where id = me), trim(suggest_place.name), suggest_place.category, trim(suggest_place.address), trim(suggest_place.note), suggest_place.owner);
+  insert into public.place_suggestions (user_id, town, name, category, address, note, owner) values (me, coalesce((select id from private.towns where id = in_town), (select town from public.profiles where id = me)), trim(suggest_place.name), suggest_place.category, trim(suggest_place.address), trim(suggest_place.note), suggest_place.owner);
 exception when check_violation then raise exception 'Choose what kind of place it is.' using errcode = 'P0001';
 end $$;
 

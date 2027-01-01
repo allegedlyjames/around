@@ -75,7 +75,7 @@ export function Privacy() {
         <p>Connections are encrypted, access rules are enforced by the database, and uploads are checked. No service can promise perfect security. If a breach creates a real risk of significant harm, we'll tell Alberta's Information and Privacy Commissioner, and the people affected, as the law requires.</p>
       </Part>
       <Part title="On your phone">
-        <p>We keep a few things in your browser: your sign-in, your town, and a copy of the app and places so it opens without a connection. We don't use advertising cookies.</p>
+        <p>We keep a few things in your browser: your sign-in, your home town and any town you're visiting, and a copy of the app and places so it opens without a connection. We don't use advertising cookies.</p>
       </Part>
       <Part title="Age"><p>around is for people 18 and over. If you think someone younger has an account, tell us and we'll remove it.</p></Part>
       <Part title="Changes"><p>If we change this notice, we'll update the date above. If the change is important, we'll say so in the app before it takes effect.</p></Part>

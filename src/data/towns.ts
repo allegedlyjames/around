@@ -48,18 +48,39 @@ export const towns: Town[] = [
 ]
 export const townNamed = (id: string | null | undefined) => towns.find((t) => t.id === id)
 
-/* The town is part of your profile. This copy lets the right map open straight away, even offline. */
-const KEY = 'around.town'
-const kept = () => { try { return localStorage.getItem(KEY) } catch { return null } }
-/** Fixed until the app restarts. */
-export const town: Town = townNamed(kept()) ?? towns[0]!
+/* Home is part of your profile. A visit is only on this phone: it opens another town's map until you go home.
+   Both are kept here so the right map opens straight away, even offline. */
+const HOME = 'around.town'
+const VISIT = 'around.visit'
+const kept = (key: string) => { try { return townNamed(localStorage.getItem(key)) } catch { return undefined } }
+const keep = (key: string, id: string | null) => { try { if (id) localStorage.setItem(key, id); else localStorage.removeItem(key) } catch { /* Checked below, by reading it back. */ } }
 
-/** Restarts around in another town. Does nothing if it is already open, or if this browser can't remember the choice. */
-export function openTown(id: string): boolean {
-  if (id === town.id || !townNamed(id)) return false
-  try { localStorage.setItem(KEY, id) } catch { return false }
-  if (kept() !== id) return false
-  window.location.hash = 'map'
+/** Where you live, as far as this phone knows. */
+export const homeTown: Town = kept(HOME) ?? towns[0]!
+/** The town on screen. Fixed until the app restarts. */
+export const town: Town = kept(VISIT) ?? homeTown
+export const visiting = town.id !== homeTown.id
+
+/** Restarts if a different town should be open now. Does nothing if this browser can't remember the choice. */
+function restart(screen: string): boolean {
+  const want = kept(VISIT) ?? kept(HOME)
+  if (!want || want.id === town.id) return false
+  window.location.hash = screen
   window.location.reload()
   return true
 }
+/** Your home town, from your account. Moving ends any visit. */
+export function openTown(id: string): boolean {
+  if (!townNamed(id)) return false
+  if (id !== homeTown.id) { keep(HOME, id); keep(VISIT, null) }
+  return restart('map')
+}
+/** Look around, and check in, somewhere else. Your home town doesn't change. */
+export function visitTown(id: string, screen: 'map' | 'check-in' = 'map'): boolean {
+  keep(HOME, homeTown.id)
+  keep(VISIT, id === homeTown.id ? null : id)
+  return restart(screen)
+}
+export const endVisit = () => keep(VISIT, null)
+/** Which town a position is in or beside. Worked out on the phone. */
+export const townAt = (lat: number, lon: number) => towns.find((t) => Math.hypot((lon - t.map.lon) * 111320 * Math.cos((t.map.lat * Math.PI) / 180), (lat - t.map.lat) * 111320) < 6000)

@@ -19,7 +19,7 @@ export function WhatsNew() {
   return (
     <Sheet title="What's new on around" onClose={done}>
       <ul className="flex flex-col gap-3">
-        <li className="flex gap-3"><span className="text-action"><Icon name="map" size={22} /></span><span><strong>Barrhead is here.</strong> To switch towns, tap Edit profile and pick the other one.</span></li>
+        <li className="flex gap-3"><span className="text-action"><Icon name="map" size={22} /></span><span><strong>Barrhead is here.</strong> Visiting? Tap the town name on the map to look around and check in there. Your home town stays the same.</span></li>
         <li className="flex gap-3"><span className="text-action"><Icon name="profile" size={22} /></span><span><strong>Your profile does more.</strong> Add a cover, interests, favourite places and your own collections.</span></li>
         <li className="flex gap-3"><span className="text-action"><Icon name="search" size={22} /></span><span><strong>People search.</strong> You're hidden from it unless you turn it on.</span></li>
         <li className="flex gap-3"><span className="text-action"><Icon name="lock" size={22} /></span><span><strong>The privacy notice has changed</strong> to cover all of this. What friends see of your profile is in Settings. <button type="button" onClick={() => { done(); go('privacy') }} className="py-1 font-semibold text-action underline underline-offset-2">Read it</button></span></li>
