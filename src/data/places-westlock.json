@@ -162,7 +162,7 @@
   "name": "Sobeys",
   "category": "shopping",
   "kind": "Grocery store",
-  "address": "Westlock",
+  "address": "9943 100 Street",
   "locality": "Westlock",
   "about": "Supermarket.",
   "lat": 54.151681,
@@ -170,7 +170,12 @@
   "pin": "exact",
   "status": "mapped",
   "source": "https://www.openstreetmap.org/way/444066697",
-  "checked": "2026-12-31"
+  "checked": "2027-01-01",
+  "phone": "780-349-3544",
+  "hours": [
+   "Every day: 8 am to 9 pm"
+  ],
+  "hoursNote": "Holidays differ."
  },
  {
   "id": "independent",
@@ -185,8 +190,12 @@
   "pin": "exact",
   "status": "mapped",
   "source": "https://www.openstreetmap.org/way/541437640",
-  "checked": "2026-12-31",
-  "phone": "780-349-7040"
+  "checked": "2027-01-01",
+  "phone": "780-349-7040",
+  "hours": [
+   "Every day: 8 am to 9 pm"
+  ],
+  "hoursNote": "Holidays differ."
  },
  {
   "id": "butcher",
@@ -217,7 +226,7 @@
   "pin": "approximate",
   "status": "official",
   "source": "https://amclothingshoes.ca/pages/hours-location",
-  "checked": "2026-12-31",
+  "checked": "2027-01-01",
   "phone": "780-349-3757",
   "website": "https://amclothingshoes.ca/",
   "hours": [
@@ -247,7 +256,7 @@
   "name": "Red Apple",
   "category": "shopping",
   "kind": "Clothing and home",
-  "address": "100 Avenue",
+  "address": "10720 100 Avenue",
   "locality": "Westlock",
   "about": "Clothing and household goods.",
   "lat": 54.156214,
@@ -255,7 +264,7 @@
   "pin": "exact",
   "status": "mapped",
   "source": "https://www.openstreetmap.org/way/444066696",
-  "checked": "2026-12-31",
+  "checked": "2027-01-01",
   "phone": "780-349-6644",
   "website": "https://www.redapplestores.com/store/52783/"
  },
@@ -616,5 +625,262 @@
   "checked": "2026-12-31",
   "phone": "780-349-4102",
   "website": "https://www.allstaysuites.com/"
+ },
+ {
+  "id": "kfc",
+  "name": "KFC",
+  "category": "food",
+  "kind": "Fried chicken",
+  "address": "2, 10115 104 Avenue",
+  "locality": "Westlock",
+  "about": "Fried chicken, sandwiches and sides on 104 Avenue.",
+  "lat": 54.154047,
+  "lon": -113.849975,
+  "pin": "exact",
+  "status": "mapped",
+  "source": "https://www.openstreetmap.org/way/1304360316",
+  "checked": "2027-01-01",
+  "hours": [
+   "Every day: 10:30 am to 10 pm"
+  ],
+  "hoursNote": "Holidays differ."
+ },
+ {
+  "id": "home-hardware",
+  "name": "Westlock Home Hardware",
+  "category": "shopping",
+  "kind": "Hardware store",
+  "address": "10616 100 Avenue",
+  "locality": "Westlock",
+  "about": "Tools, paint, housewares and sporting goods on the main street.",
+  "lat": 54.155051,
+  "lon": -113.861475,
+  "pin": "approximate",
+  "status": "official",
+  "source": "https://www.homehardware.ca/en/store/51467",
+  "checked": "2027-01-01",
+  "phone": "780-349-3050",
+  "website": "https://www.homehardware.ca/en/store/51467",
+  "hours": [
+   "Monday to Friday: 8:30 am to 5:30 pm",
+   "Saturday: 9 am to 5 pm",
+   "Sunday: closed"
+  ],
+  "hoursNote": "Holidays differ."
+ },
+ {
+  "id": "ufa-store",
+  "name": "UFA Farm & Ranch Supply",
+  "category": "shopping",
+  "kind": "Farm and ranch store",
+  "address": "10820 100 Street",
+  "locality": "Westlock",
+  "about": "Supplies for the farm, the yard and the animals.",
+  "lat": 54.152939,
+  "lon": -113.836323,
+  "pin": "approximate",
+  "status": "official",
+  "source": "https://ufa.com/myUFA/locations/westlock",
+  "checked": "2027-01-01",
+  "phone": "780-349-4055",
+  "website": "https://ufa.com/myUFA/locations/westlock",
+  "hours": [
+   "Monday to Friday: 7 am to 6 pm",
+   "Saturday: 8 am to 5 pm",
+   "Sunday: 10 am to 5 pm"
+  ],
+  "hoursNote": "Holidays differ."
+ },
+ {
+  "id": "peavey-mart",
+  "name": "Peavey Mart",
+  "category": "shopping",
+  "kind": "Farm and hardware store",
+  "address": "10211 100 Street",
+  "locality": "Westlock",
+  "about": "Farm, garden and hardware. It closed with the rest of the chain in 2025, then reopened that December.",
+  "lat": 54.1518,
+  "lon": -113.8534,
+  "pin": "approximate",
+  "status": "listed",
+  "source": "https://www.yellowpages.ca/bus/Alberta/Westlock/Peavey-Mart/1209441.html",
+  "checked": "2027-01-01",
+  "phone": "780-851-3554",
+  "hours": [
+   "Monday to Friday: 8 am to 7 pm",
+   "Saturday: 8 am to 6 pm",
+   "Sunday: 10 am to 6 pm"
+  ],
+  "hoursNote": "Holidays differ."
+ },
+ {
+  "id": "giant-tiger",
+  "name": "Giant Tiger",
+  "category": "shopping",
+  "kind": "Discount store",
+  "address": "10211 100 Street",
+  "locality": "Westlock",
+  "about": "Clothes, groceries and things for the house at discount prices.",
+  "lat": 54.151576,
+  "lon": -113.85245,
+  "pin": "approximate",
+  "status": "listed",
+  "source": "https://www.shopping-canada.com/stores-brands/giant-tiger/alberta/westlock/giant-tiger-10211-100-street-ab-t7p-2g5",
+  "checked": "2027-01-01",
+  "phone": "780-349-4926",
+  "hours": [
+   "Monday to Saturday: 8 am to 9 pm"
+  ],
+  "hoursNote": "Open Sundays too, but listings disagree on the times. Call first."
+ },
+ {
+  "id": "windsor-plywood",
+  "name": "Windsor Plywood",
+  "category": "shopping",
+  "kind": "Building supplies",
+  "address": "9008 100 Street",
+  "locality": "Westlock",
+  "about": "Doors, flooring, mouldings and wood for finishing a house.",
+  "lat": 54.152166,
+  "lon": -113.888115,
+  "pin": "approximate",
+  "status": "official",
+  "source": "https://www.windsorplywood.com/pages/westlock",
+  "checked": "2027-01-01",
+  "phone": "780-349-5115",
+  "website": "https://www.windsorplywood.com/pages/westlock",
+  "hours": [
+   "Monday to Friday: 8 am to 5:30 pm",
+   "Saturday: 9 am to 4 pm",
+   "Sunday: closed"
+  ],
+  "hoursNote": "Holidays differ."
+ },
+ {
+  "id": "the-brick",
+  "name": "The Brick",
+  "category": "shopping",
+  "kind": "Furniture and appliances",
+  "address": "10550 100 Street",
+  "locality": "Westlock",
+  "about": "Furniture, mattresses and appliances.",
+  "lat": 54.15276,
+  "lon": -113.84608,
+  "pin": "approximate",
+  "status": "official",
+  "source": "https://www.thebrick.com/pages/store-westlock",
+  "checked": "2027-01-01",
+  "phone": "780-349-3423",
+  "website": "https://www.thebrick.com/pages/store-westlock",
+  "hours": [
+   "Monday to Saturday: 10 am to 6 pm",
+   "Sunday: 11 am to 5 pm"
+  ],
+  "hoursNote": "Holidays differ."
+ },
+ {
+  "id": "flower-barn",
+  "name": "The Flower Barn",
+  "category": "shopping",
+  "kind": "Florist and gifts",
+  "address": "10016 107 Street",
+  "locality": "Westlock",
+  "about": "Flowers arranged to order, with gifts and Canadian-made finds.",
+  "lat": 54.155879,
+  "lon": -113.861812,
+  "pin": "approximate",
+  "status": "official",
+  "source": "https://flowerbarn.ca/",
+  "checked": "2027-01-01",
+  "phone": "780-349-5454",
+  "website": "https://flowerbarn.ca/",
+  "hours": [
+   "Monday to Friday: 9 am to 5 pm",
+   "Saturday: 10 am to 2 pm",
+   "Sunday: closed"
+  ],
+  "hoursNote": "Holidays differ."
+ },
+ {
+  "id": "pristine-floral",
+  "name": "Pristine Floral",
+  "category": "shopping",
+  "kind": "Florist and gifts",
+  "address": "15, 10030 106 Street",
+  "locality": "Westlock",
+  "about": "Fresh and silk flowers, and gifts made in Canada.",
+  "lat": 54.155234,
+  "lon": -113.860559,
+  "pin": "approximate",
+  "status": "official",
+  "source": "https://pristinefloral.ca/",
+  "checked": "2027-01-01",
+  "phone": "780-349-1515",
+  "website": "https://pristinefloral.ca/",
+  "hours": [
+   "Monday to Thursday: 9:30 am to 5 pm",
+   "Friday: 9:30 am to 4 pm",
+   "Saturday and Sunday: closed"
+  ],
+  "hoursNote": "Holidays differ."
+ },
+ {
+  "id": "health-smart",
+  "name": "Health Smart Bulk & Natural Foods",
+  "category": "shopping",
+  "kind": "Natural foods store",
+  "address": "17, 10030 106 Street",
+  "locality": "Westlock",
+  "about": "A natural foods store that began by selling in bulk.",
+  "lat": 54.155264,
+  "lon": -113.8604,
+  "pin": "approximate",
+  "status": "official",
+  "source": "https://www.westlock.ca/business-development/shop-local/health-smart-bulk-natural-foods-and-talon-sports-massage/",
+  "checked": "2027-01-01",
+  "phone": "780-349-5750"
+ },
+ {
+  "id": "pet-valu",
+  "name": "Pet Valu",
+  "category": "shopping",
+  "kind": "Pet store",
+  "address": "110, 10732 100 Street",
+  "locality": "Westlock",
+  "about": "Food, toys and supplies for pets, with a wash station for dogs.",
+  "lat": 54.15283,
+  "lon": -113.83935,
+  "pin": "approximate",
+  "status": "official",
+  "source": "https://store.petvalu.ca/location/3310/",
+  "checked": "2027-01-01",
+  "phone": "587-265-9439",
+  "website": "https://store.petvalu.ca/location/3310/",
+  "hours": [
+   "Monday to Friday: 9 am to 7 pm",
+   "Saturday: 9 am to 6 pm",
+   "Sunday: 11 am to 5 pm"
+  ],
+  "hoursNote": "Holidays differ."
+ },
+ {
+  "id": "pets-plus",
+  "name": "Westlock Pets Plus",
+  "category": "shopping",
+  "kind": "Pet store",
+  "address": "9944 107 Street",
+  "locality": "Westlock",
+  "about": "A downtown shop for pet food and supplies.",
+  "lat": 54.155156,
+  "lon": -113.863674,
+  "pin": "approximate",
+  "status": "listed",
+  "source": "https://www.yellowpages.ca/bus/Alberta/Westlock/Westlock-Pets-Plus/1708334.html",
+  "checked": "2027-01-01",
+  "phone": "780-349-0103",
+  "hours": [
+   "Monday to Friday: 10 am to 5:30 pm"
+  ],
+  "hoursNote": "Open Saturdays from 10 am, but listings disagree on closing time. Call first."
  }
 ]

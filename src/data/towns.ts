@@ -31,7 +31,8 @@ export const towns: Town[] = [
     starters: ['kerris', 'tractor-museum', 'aquatic-centre', 'whissellville', 'pioneer-museum', 'lions', 'library'],
     explore: [
       { title: 'Eat and drink', as: 'cards', ids: ['kerris', 'bloom', 'alberta-cafe', 'ramzis', 'basiles'] },
-      { title: 'Independent shops', as: 'rows', ids: ['am-clothing', 'lous', 'butcher'] },
+      { title: 'Independent shops', as: 'rows', ids: ['am-clothing', 'flower-barn', 'pristine-floral', 'lous', 'butcher'] },
+      { title: 'For the house, farm and pets', as: 'rows', ids: ['home-hardware', 'peavey-mart', 'ufa-store', 'pet-valu', 'pets-plus'] },
       { title: 'At the north end of 100 Avenue', as: 'feature', ids: ['whissellville'] },
       { title: 'Look for the giant weather vane', as: 'feature', ids: ['tractor-museum'] },
       { title: 'Culture and history', as: 'rows', ids: ['pioneer-museum', 'theatre', 'art-club', 'library'] },

@@ -22,6 +22,7 @@ const settings: Record<CategoryId, string> = {
 
 const objects: Record<string, string> = {
   kerris: 'croissant', bloom: 'teapot', basiles: 'slice', ramzis: 'burger', apollo: 'fullpie', 'alberta-cafe': 'takeout', 'boston-pizza': 'slice', subway: 'sandwich', aw: 'burger', mcdonalds: 'burger',
+  kfc: 'chefhat', 'home-hardware': 'drafting', 'ufa-store': 'wheatset', 'peavey-mart': 'boot', 'giant-tiger': 'register', 'windsor-plywood': 'bench', 'the-brick': 'chairs', 'flower-barn': 'tulip', 'pristine-floral': 'butterfly', 'health-smart': 'jar', 'pet-valu': 'dog', 'pets-plus': 'parrot',
   sobeys: 'bag', independent: 'bag', butcher: 'sausages', 'am-clothing': 'boot', lous: 'gramophone', 'red-apple': 'bag',
   belvedere: 'squirrel', eastglen: 'mitten', lions: 'butterfly', southview: 'robin', whissell: 'kite', whissellville: 'duck', polymanth: 'slide', 'dog-park': 'dog', campground: 'tent',
   'spirit-centre': 'skate', 'aquatic-centre': 'goggles', curling: 'curlingstone', altador: 'stopwatch', 'skate-park': 'skateboard',
