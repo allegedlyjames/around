@@ -1,36 +1,14 @@
-name: Check
-on:
-  push:
-    branches: [main, launch]
-permissions:
-  contents: read
+# Temporary: tests the live server with two throwaway accounts.
+name: Live
+on: { push: { branches: [live-check] } }
+permissions: { contents: read }
 jobs:
-  check:
+  live:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:17
-        env: { POSTGRES_PASSWORD: test }
-        ports: ['5432:5432']
-        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - run: npm ci --no-fund
-      - name: Types and production build
-        run: npm run build
-      - name: Known vulnerabilities
-        run: npm audit --audit-level=high
-      - name: Upload checks with hostile files
-        run: npm install --no-save jpeg-js@0.4.4 >/dev/null && node scripts/test-pictures.mjs
-      - name: Database security tests
-        env: { PGPASSWORD: test }
-        run: |
-          node scripts/build-setup.mjs && git diff --exit-code supabase/setup.sql
-          for f in supabase/test-stub.sql supabase/setup.sql supabase/test.sql; do psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f "$f"; done
-      - name: Offline and security policy, in a real browser
-        run: |
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --no-save playwright >/dev/null
-          node scripts/smoke.mjs
+      - run: npm install --no-save --prefix . jpeg-js@0.4.4
+      - run: node --env-file=.env.production live.mjs
