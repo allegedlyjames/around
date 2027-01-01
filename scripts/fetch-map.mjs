@@ -1,17 +1,20 @@
 /*
-  Builds the Westlock map from OpenStreetMap (ODbL, credit "© OpenStreetMap contributors").
-  Run it again whenever the map needs refreshing: node scripts/fetch-map.mjs
+  Builds one town's map from OpenStreetMap (ODbL, credit "© OpenStreetMap contributors").
+  Run it again whenever the map needs refreshing: node scripts/fetch-map.mjs barrhead
+  Towns are listed in scripts/towns.json, so a new one needs a line there and a run of this.
 */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
-const [south, west, north, east] = [54.132, -113.9, 54.172, -113.81]
+const town = JSON.parse(readFileSync('scripts/towns.json', 'utf8')).find((t) => t.id === process.argv[2])
+if (!town) throw new Error('Say which town')
+const [south, west, north, east] = town.box
 const box = `${south},${west},${north},${east}`
 const query = `[out:json][timeout:120];(
 way[highway](${box});way[railway=rail](${box});way[building](${box});
 way[leisure](${box});relation[leisure](${box});way[landuse](${box});
 way[natural~"water|wood"](${box});relation[natural=water](${box});way[waterway](${box});way[tourism](${box});
 nwr[name][~"^(amenity|shop|tourism|leisure|historic|office|craft|healthcare)$"~"."](${box});
-relation[boundary=administrative][name=Westlock](${box});
+relation[boundary=administrative][name="${town.name}"](${box});
 );out geom;`
 
 async function ask() {
@@ -26,7 +29,7 @@ async function ask() {
 }
 
 /* Metres east and south of the centre of town, so the app can draw without a map library. */
-const LAT = 54.1524, LON = -113.8515
+const LAT = town.lat, LON = town.lon
 const kx = 111320 * Math.cos((LAT * Math.PI) / 180), ky = 111320
 const xy = (p) => [Math.round((p.lon - LON) * kx), Math.round((LAT - p.lat) * ky)]
 const thin = (pts, min) => pts.filter((p, i) => i === 0 || i === pts.length - 1 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) >= min)
@@ -65,7 +68,7 @@ for (const e of elements) {
 }
 for (const [name, s] of streets) if (s.len > 120) { const m = Math.floor(s.g.length / 2), a = s.g[Math.max(0, m - 1)], b = s.g[m]; let deg = Math.round((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI); if (deg > 90) deg -= 180; if (deg <= -90) deg += 180; map.labels.push([name, Math.round((a[0] + b[0]) / 2), Math.round((a[1] + b[1]) / 2), deg]) }
 mkdirSync('src/data', { recursive: true })
-writeFileSync('src/data/westlock-map.json', JSON.stringify({ source: 'OpenStreetMap contributors, ODbL', fetched: new Date().toISOString().slice(0, 10), lat: LAT, lon: LON, ...map }))
-writeFileSync('scripts/osm-places.json', JSON.stringify(pois, null, 0).replaceAll('},{', '},\n{'))
-writeFileSync('scripts/osm-streets.json', JSON.stringify(lines))
+writeFileSync(`src/data/${town.id}-map.json`, JSON.stringify({ source: 'OpenStreetMap contributors, ODbL', fetched: new Date().toISOString().slice(0, 10), lat: LAT, lon: LON, ...map }))
+writeFileSync(`scripts/osm-places-${town.id}.json`, JSON.stringify(pois, null, 0).replaceAll('},{', '},\n{'))
+writeFileSync(`scripts/osm-streets-${town.id}.json`, JSON.stringify(lines))
 console.log(Object.fromEntries(Object.entries(map).map(([k, v]) => [k, v.length])), 'places', pois.length)

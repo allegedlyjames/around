@@ -1,6 +1,8 @@
-name: Refresh Westlock map
+name: Refresh a town map
 on:
   workflow_dispatch:
+    inputs:
+      town: { description: Town id from scripts/towns.json, required: true, default: westlock }
 permissions:
   contents: write
 jobs:
@@ -11,9 +13,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node scripts/fetch-map.mjs
+      - run: node scripts/fetch-map.mjs "$TOWN"
+        env: { TOWN: '${{ inputs.town }}' }
       - run: |
           git config user.name "around map bot"
           git config user.email "actions@github.com"
-          git add src/data/westlock-map.json scripts/osm-places.json scripts/osm-streets.json
-          git diff --cached --quiet || (git commit -m "Refresh Westlock map from OpenStreetMap" && git push)
+          git add src/data scripts
+          git diff --cached --quiet || (git commit -m "Refresh town map from OpenStreetMap" && git push)
