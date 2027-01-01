@@ -11,7 +11,7 @@ export function TownSwitch({ to = 'map', dark = false }: { to?: 'map' | 'check-i
   const shown = towns.filter((t) => t.name.toLowerCase().includes(find.trim().toLowerCase()))
   return (
     <>
-      <button type="button" aria-label={`${visiting ? 'Visiting' : 'In'} ${town.name}. Change town`} onClick={() => setOpen(true)} className={`flex min-h-11 min-w-0 items-center gap-1 rounded-control px-1.5 font-semibold ${dark ? '' : 'border border-line bg-surface text-action'}`}>{!dark && <Icon name="pin" size={18} />}<span className="truncate">{town.name}</span><Icon name="down" size={16} /></button>
+      <button type="button" aria-label={`${visiting ? 'Visiting' : 'In'} ${town.name}. Change town`} onClick={() => setOpen(true)} className={`flex min-h-11 min-w-0 items-center gap-1 rounded-control px-1 font-semibold ${dark ? 'max-[359px]:text-small' : 'border border-line bg-surface text-action'}`}>{!dark && <Icon name="pin" size={18} />}<span className="truncate">{town.name}</span><Icon name="down" size={16} /></button>
       {open && (
         <Sheet title="Where are you today?" onClose={() => setOpen(false)}>
           <p className="text-muted">Visiting another town? Open it here to see its map and check in. {homeTown.name} stays your home.</p>
