@@ -1209,9 +1209,9 @@ begin
   return out;
 end $$;
 
-/** Badges tied to one place, one date or a time of day would give away a visit, so only their owner sees those. */
+/** Badges tied to one place or kind of place, one date or a time of day would give away a visit, so only their owner sees those. */
 create or replace function private.safe_badge(badge text) returns boolean language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.badges where id = badge and rule ->> 'kind' in ('checkins', 'distinct', 'places', 'days', 'weeks', 'categories', 'seasons', 'photos', 'friends', 'saves', 'reviews', 'tips', 'helpful', 'comments', 'likes', 'corrections', 'mayor', 'founder'));
+  select exists (select 1 from public.badges where id = badge and rule ->> 'kind' in ('checkins', 'distinct', 'days', 'weeks', 'categories', 'seasons', 'photos', 'friends', 'saves', 'reviews', 'tips', 'helpful', 'comments', 'likes', 'corrections', 'mayor', 'founder'));
 $$;
 
 /**

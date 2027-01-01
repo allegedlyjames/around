@@ -13,7 +13,7 @@ import type { Notice, NoticeKind } from '../state'
 
 const look: Record<NoticeKind, { icon: IconName; text: (who: string, place: string) => string; to: (n: Notice) => void }> = {
   request: { icon: 'friends', text: (w) => `${w} wants to be friends`, to: () => go('friends') },
-  accepted: { icon: 'friends', text: (w) => `${w} accepted your request`, to: (n) => go(n.actor ? `friend-${n.actor.id}` : 'friends') },
+  accepted: { icon: 'friends', text: (w) => `${w} accepted your request`, to: (n) => go(n.actor ? `person-${n.actor.id}` : 'friends') },
   like: { icon: 'heart', text: (w, p) => `${w} liked your check-in at ${p}`, to: () => go('activity') },
   comment: { icon: 'activity', text: (w, p) => `${w} commented on your check-in at ${p}`, to: () => go('activity') },
   helpful: { icon: 'bulb', text: (_, p) => `Your tip about ${p} helped someone`, to: (n) => go(n.place ? `place-${n.place}` : 'map') },

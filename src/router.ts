@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 
 /* Screens live in the address (#map, #place-kerris) so links and the phone's Back button work. */
-const screens = ['map', 'explore', 'check-in', 'friends', 'activity', 'badges', 'profile', 'passport', 'sign-in', 'sign-up', 'forgot', 'notifications', 'moderation', 'console', 'privacy', 'terms', 'help'] as const
-const details = ['place', 'friend', 'collection'] as const
+const screens = ['map', 'explore', 'check-in', 'friends', 'people', 'activity', 'badges', 'profile', 'settings', 'passport', 'sign-in', 'sign-up', 'forgot', 'notifications', 'moderation', 'console', 'privacy', 'terms', 'help'] as const
+const details = ['place', 'person', 'collection'] as const
 export type Screen = (typeof screens)[number]
 export type Detail = (typeof details)[number]
 export type Route = { screen: Screen } | { screen: Detail; id: string }
 
 function read(): Route {
-  const hash = window.location.hash.slice(1)
+  const hash = window.location.hash.slice(1).replace(/^friend-/, 'person-')
   const screen = screens.find((s) => s === hash)
   if (screen) return { screen }
+  /* Older links said friend. */
   const detail = details.find((d) => hash.startsWith(`${d}-`))
   const id = detail ? hash.slice(detail.length + 1) : ''
   return detail && /^[a-z0-9-]{1,40}$/.test(id) ? { screen: detail, id } : { screen: 'map' }

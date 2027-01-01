@@ -27,7 +27,7 @@ Corrections and closures are made in the founder console and reach everyone at o
 three different reports hide something until a moderator looks. No push notifications.
 
 ## Places
-37 records in `src/data/places.json`, each with a source and the date checked. Run `node scripts/build-setup.mjs` after editing.
+37 records in `src/data/places-westlock.json` and 33 in `src/data/places-barrhead.json`, each with a source and the date checked. Run `node scripts/build-setup.mjs` after editing.
 Ramzi's, Apollo Pizza, Alberta Cafe and Boston Pizza were confirmed open by the owner of around in December 2026.
 Left out because no reliable source was found: Between The Buns, Mr.ChefAngel, Courtyard Buffet. The Rotary Walking Trail
 is real but has no confirmed starting point to pin. No reusable photo of any listed place was found, so places have drawings and link to Google Maps and Apple Maps.
@@ -35,7 +35,7 @@ The town photo on Explore is by Wilson Hui, CC BY 2.0.
 
 ## Adding a real photo of a place
 Only with permission. Save it as `public/places/<id>-480.webp` and `<id>-960.webp`, then add
-`"photo": { "by": "...", "licence": "...", "source": "..." }` to the place in `src/data/places.json`.
+`"photo": { "by": "...", "licence": "...", "source": "..." }` to the place in the town's `src/data/places-<town>.json`.
 
 ## Privacy
 Check-ins are Only me unless someone picks Approved friends, and the database accepts nothing else. Other people see the day

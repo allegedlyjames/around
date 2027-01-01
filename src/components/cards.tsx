@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ChangeEvent, ReactNode, SyntheticEvent } from 'react'
 import { openPhoto, rpc } from '../api'
 import { categories, listed, placeById } from '../data/places'
-import type { CheckIn, Collection, Person, Place } from '../data/types'
+import type { Audience, CheckIn, Collection, Person, Place } from '../data/types'
 import { go } from '../router'
 import { timeAgo, useApp } from '../state'
 import { Icon } from './Icons'
@@ -12,6 +12,8 @@ import { Spot } from './PlaceArt'
 import { Avatar, AvatarStack, Button, FounderMark, IconButton, Sheet } from './ui'
 
 export const categoryLabel = (id: string) => categories.find((c) => c.id === id)?.label ?? ''
+export const audienceName: Record<Audience, string> = { private: 'Only me', friends: 'Approved friends', members: 'Everyone on around' }
+export const audienceIcon = { private: 'lock', friends: 'friends', members: 'explore' } as const
 export const nameOf = (p: Person) => p.name ?? 'Someone'
 
 export function listNames(people: Person[]): string {
@@ -135,7 +137,7 @@ export function Stars({ id }: { id: string }) {
   return <span className="inline-flex items-center gap-1"><Icon name="star" size={15} filled={!!rating} />{rating ? `${rating.stars.toFixed(1)} from ${rating.count} ${rating.count === 1 ? 'review' : 'reviews'}` : 'Not rated yet'}</span>
 }
 
-export type Reportable = 'review' | 'tip' | 'comment' | 'check_in'
+export type Reportable = 'list' | 'review' | 'tip' | 'comment' | 'check_in'
 export function ReportSheet({ kind, target, onClose }: { kind: Reportable; target: string; onClose: () => void }) {
   const { act } = useApp()
   const [reason, setReason] = useState('')
@@ -181,10 +183,10 @@ export function ActivityCard({ item, onRemove, atPlace = false }: { item: CheckI
     <article className="overflow-hidden rounded-card border border-line bg-surface">
       <div className="p-3.5">
         <div className="flex items-center gap-3">
-          <button type="button" aria-label={mine ? 'Your profile' : `${name}'s profile`} onClick={() => go(mine ? 'profile' : `friend-${who.id}`)} className="shrink-0 rounded-full"><Avatar person={who} size={48} ring={false} /></button>
+          <button type="button" aria-label={mine ? 'Your profile' : `${name}'s profile`} onClick={() => go(mine ? 'profile' : `person-${who.id}`)} className="shrink-0 rounded-full"><Avatar person={who} size={48} ring={false} /></button>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[1.0625rem] leading-snug font-bold">{name}<FounderMark of={who} /></p>
-            <p className="flex items-center gap-1 text-small text-muted">{timeAgo(item.at)}{mine && ','}{mine && <><Icon name={item.audience === 'private' ? 'lock' : 'friends'} size={14} />{item.audience === 'private' ? 'only you' : 'approved friends'}</>}</p>
+            <p className="flex items-center gap-1 text-small text-muted">{timeAgo(item.at)}{mine && ','}{mine && <><Icon name={audienceIcon[item.audience]} size={14} />{audienceName[item.audience].toLowerCase()}</>}</p>
           </div>
           {onRemove && <IconButton icon="close" label={`Remove check-in at ${place.name}`} onClick={onRemove} className="-mr-1.5 text-muted" />}
         </div>
@@ -192,7 +194,7 @@ export function ActivityCard({ item, onRemove, atPlace = false }: { item: CheckI
         {item.caption && <p className="mt-2.5 text-[1.0625rem] leading-normal break-words">{item.caption}</p>}
         {item.photo && <Moment path={item.photo} alt={`${mine ? 'Your' : `${name}'s`} photo from ${place.name}`} />}
       </div>
-      {item.audience === 'friends' && (
+      {item.audience !== 'private' && (
         <div className="flex items-center gap-1 border-t border-line px-1.5">
           <button type="button" aria-pressed={item.liked} aria-label={`Like, ${item.likes}`} onClick={() => like(item)} className={`${button} ${item.liked ? 'text-like' : 'text-muted'}`}><Icon name="heart" size={20} filled={item.liked} />{item.likes || 'Like'}</button>
           <button type="button" aria-expanded={open} aria-label={`Comments, ${item.comments.length}`} onClick={() => setOpen(!open)} className={`${button} text-muted`}><Icon name="activity" size={20} />{item.comments.length || 'Comment'}</button>

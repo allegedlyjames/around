@@ -25,7 +25,11 @@ const objects: Record<string, string> = {
   sobeys: 'bag', independent: 'bag', butcher: 'sausages', 'am-clothing': 'boot', lous: 'gramophone', 'red-apple': 'bag',
   belvedere: 'squirrel', eastglen: 'mitten', lions: 'butterfly', southview: 'robin', whissell: 'kite', whissellville: 'duck', polymanth: 'slide', 'dog-park': 'dog', campground: 'tent',
   'spirit-centre': 'skate', 'aquatic-centre': 'goggles', curling: 'curlingstone', altador: 'stopwatch', 'skate-park': 'skateboard',
-  'tractor-museum': 'tractor', 'pioneer-museum': 'wagon', theatre: 'masks', 'art-club': 'palette', library: 'openbook',
+  'tractor-museum': 'tractor', 'pioneer-museum': 'wagon', 'barrhead-daily-bread': 'donut', 'barrhead-west-of-the-5th': 'cutlery', 'barrhead-hong-kong': 'takeout', 'barrhead-aw': 'burger', 'barrhead-kfc': 'chefhat', 'barrhead-tim-hortons': 'teapot',
+  'barrhead-all-wheel-park': 'skateboard', 'barrhead-cecile-martin': 'kite', 'barrhead-lions': 'squirrel', 'barrhead-denthor': 'butterfly', 'barrhead-rosemary-empey': 'slide', 'barrhead-splash-park': 'duck', 'barrhead-triangle': 'bench', 'barrhead-rotary': 'tent', 'barrhead-yuill': 'robin', 'barrhead-thunder-lake': 'fish',
+  'barrhead-agrena': 'skate', 'barrhead-aquatics': 'goggles', 'barrhead-curling': 'curlingstone', 'barrhead-bowling': 'trophy', 'barrhead-paddle-river': 'mitten', 'barrhead-golf-club': 'binoculars',
+  'barrhead-museum': 'wagon', 'barrhead-library': 'openbook', 'barrhead-elevators': 'wheatset', 'barrhead-johns': 'boot', 'barrhead-coop': 'bag', 'barrhead-iga': 'register', 'barrhead-home-hardware': 'lifebuoy',
+  theatre: 'masks', 'art-club': 'palette', library: 'openbook',
 }
 
 export function PlaceArt({ place }: { place: Place }) {

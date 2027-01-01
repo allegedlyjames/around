@@ -8,6 +8,7 @@ import { PictureSheet } from '../components/PictureSheet'
 import { MiniMap } from '../components/TownMap'
 import { AvatarStack, Button, Card, IconButton } from '../components/ui'
 import { places } from '../data/places'
+import { town, townNamed } from '../data/towns'
 import type { Place } from '../data/types'
 import { back, go, useScrollMemory } from '../router'
 import { useApp } from '../state'
@@ -25,7 +26,7 @@ const Out = ({ href, children }: { href: string; children: ReactNode }) => <a hr
 
 const Quick = ({ icon, href, children }: { icon: IconName; href: string; children: ReactNode }) => <a href={href} {...(href.startsWith('tel:') ? {} : { target: '_blank', rel: 'noreferrer' })} className="flex min-h-11 shrink-0 items-center gap-2 rounded-control border border-line bg-surface px-3 text-small font-semibold text-action"><Icon name={icon} size={18} />{children}</a>
 
-const trust = { official: { title: 'From an official source', body: 'These details come from the owner or the Town of Westlock.' }, mapped: { title: 'From OpenStreetMap', body: "Volunteers mapped this place. We haven't confirmed it with the owner." }, listed: { title: 'Not confirmed', body: "This place appears in a public listing. We haven't confirmed that it's open or that the details are right, so call or look before you go." }, local: { title: 'Confirmed open by around', body: "Someone from around, here in Westlock, says it's open. The address comes from a public listing, so call ahead about hours." } }
+const trust = { official: { title: 'From an official source', body: 'These details come from the owner, or the town, county or province that runs it.' }, mapped: { title: 'From OpenStreetMap', body: "Volunteers mapped this place. We haven't confirmed it with the owner." }, listed: { title: 'Not confirmed', body: "This place appears in a public listing. We haven't confirmed that it's open or that the details are right, so call or look before you go." }, local: { title: 'Confirmed open by around', body: "Someone from around says it's open. The address comes from a public listing, so call ahead about hours." } }
 
 export function PlaceScreen({ place, onCheckIn, onShowMap }: { place: Place; onCheckIn: () => void; onShowMap: () => void }) {
   const { me, feed, peopleAt, saved, toggleSaved, say } = useApp()
@@ -34,14 +35,15 @@ export function PlaceScreen({ place, onCheckIn, onShowMap }: { place: Place; onC
   const people = peopleAt(place.id)
   const visits = feed.filter((c) => c.placeId === place.id)
   const on = saved.includes(place.id)
-  const nearby = places.filter((p) => p.id !== place.id).sort((a, b) => Math.hypot(a.x - place.x, a.y - place.y) - Math.hypot(b.x - place.x, b.y - place.y)).slice(0, 5)
+  const nearby = (place.town === town.id && !place.rural ? places : []).filter((p) => p.id !== place.id && !p.rural).sort((a, b) => Math.hypot(a.x - place.x, a.y - place.y) - Math.hypot(b.x - place.x, b.y - place.y)).slice(0, 5)
 
-  const find = `${place.name}, ${place.address}, Westlock, Alberta`
+  const near = townNamed(place.town)?.name ?? ''
+  const find = place.locality === near ? `${place.name}, ${place.address}, ${near}, Alberta` : `${place.name}, ${near}, Alberta`
   const share = async () => {
     const url = `${window.location.origin}${window.location.pathname}#place-${place.id}`
     try {
       if (navigator.share) return await navigator.share({ title: `${place.name} on around`, url })
-      await navigator.clipboard.writeText(`${place.name}, ${place.address}, Westlock ${url}`)
+      await navigator.clipboard.writeText(`${place.name}, ${place.address}, ${place.locality} ${url}`)
       say('Link copied')
     } catch (e) {
       if (!(e instanceof Error && e.name === 'AbortError')) say("This browser won't let around share or copy.")
@@ -61,7 +63,7 @@ export function PlaceScreen({ place, onCheckIn, onShowMap }: { place: Place; onC
             </div>
             <div className="absolute inset-x-4 bottom-4">
               <h1 className="text-[2rem] leading-[1.05] font-extrabold tracking-tight text-balance">{place.name}</h1>
-              <p className="mt-1.5">{place.kind}</p>
+              <p className="mt-1.5">{place.kind}{(place.rural || place.town !== town.id) && `, ${place.locality}`}</p>
               <p className="mt-1 text-small"><Stars id={place.id} /></p>
             </div>
           </header>
@@ -105,11 +107,11 @@ export function PlaceScreen({ place, onCheckIn, onShowMap }: { place: Place; onC
             </section>
             <section>
               <Heading>On the map</Heading>
-              <Card className="overflow-hidden">
+              {place.rural || place.town !== town.id ? <p className="text-muted">{place.town !== town.id ? `This is in ${townNamed(place.town)?.name ?? 'another town'}, so it isn't on your ${town.name} map.` : `This is out in the ${place.locality}, past the edge of the town map.`} Use Directions to find it.</p> : <Card className="overflow-hidden">
                 <button type="button" onClick={onShowMap} aria-label={`Show ${place.name} on the map`} className="block h-40 w-full"><MiniMap places={[place]} centre={place} zoom={0.36} label={`Map around ${place.name}`} /></button>
-              </Card>
+              </Card>}
             </section>
-            <section><Heading>Nearby</Heading><div className="carousel -mx-4 px-4">{nearby.map((p) => <PlaceCard key={p.id} place={p} />)}</div></section>
+            {nearby.length > 0 && <section><Heading>Nearby</Heading><div className="carousel -mx-4 px-4">{nearby.map((p) => <PlaceCard key={p.id} place={p} />)}</div></section>}
           </div>
         </div>
       </div>

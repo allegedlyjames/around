@@ -1,9 +1,12 @@
+import { Fragment } from 'react'
 import { Screen } from '../components/AppShell'
 import { CollectionCard, FeatureCard, Heading, PlaceCard, PlaceRow } from '../components/cards'
 import { CategoryTile } from '../components/MapMarker'
 import { Cover, Photo } from '../components/Photo'
 import { Button, Card, IconButton } from '../components/ui'
 import { categories, collections, listed, placeById, places } from '../data/places'
+import { town } from '../data/towns'
+import { MiniMap } from '../components/TownMap'
 import type { CategoryId, Collection } from '../data/types'
 import { back, go, useScrollMemory } from '../router'
 import { useApp } from '../state'
@@ -20,14 +23,14 @@ export function ExploreScreen({ onCategory }: { onCategory: (c: CategoryId) => v
     <Screen title="Explore" flush>
       <header>
         <div className="relative h-76 overflow-hidden bg-brand text-on-photo sm:rounded-b-card">
-        <Photo id="elevator" size="wide" eager />
+        {town.id === 'westlock' ? <Photo id="elevator" size="wide" eager /> : <MiniMap places={[]} centre={town.home} zoom={0.45} label="" />}
         <span className="scrim absolute inset-0" />
         <div className="absolute inset-x-4 bottom-4">
-          <h2 className="text-[2.125rem] leading-[1.02] font-extrabold tracking-tight text-balance">This is Westlock</h2>
+          <h2 className="text-[2.125rem] leading-[1.02] font-extrabold tracking-tight text-balance">This is {town.name}</h2>
           <p className="mt-1.5">{places.length} places to see, eat, skate and wander.</p>
         </div>
         </div>
-        <p className="px-4 pt-2 text-small text-muted">The town's last wooden grain elevator, 2013. <a href="https://www.flickr.com/photos/wilsonhui/10119990274" target="_blank" rel="noreferrer" className="underline">Photo by Wilson Hui</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noreferrer" className="underline">CC BY 2.0</a>, cropped</p>
+        {town.id === 'westlock' ? <p className="px-4 pt-2 text-small text-muted">The town's last wooden grain elevator, 2013. <a href="https://www.flickr.com/photos/wilsonhui/10119990274" target="_blank" rel="noreferrer" className="underline">Photo by Wilson Hui</a>, <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noreferrer" className="underline">CC BY 2.0</a>, cropped</p> : <p className="px-4 pt-2 text-small text-muted">Drawn from the real street map, until we have a photo of {town.name} we may use.</p>}
       </header>
 
       {visited.length > 0 && <section><Heading>Where your friends went</Heading><div className="carousel -mx-4 px-4">{visited.map((p) => <PlaceCard key={p.id} place={p} />)}</div></section>}
@@ -46,12 +49,16 @@ export function ExploreScreen({ onCategory }: { onCategory: (c: CategoryId) => v
         </div>
       </section>
 
-      <section><Heading>Eat and drink</Heading><div className="carousel -mx-4 px-4">{pick('kerris', 'bloom', 'alberta-cafe', 'ramzis', 'basiles').map((p) => <PlaceCard key={p.id} place={p} />)}</div></section>
-      <section><Heading>Collections</Heading><div className="carousel -mx-4 px-4">{collections.map((c) => <CollectionCard key={c.id} collection={c} />)}</div></section>
-      <section><Heading>Independent shops</Heading><Card className="divide-y divide-line overflow-hidden">{pick('am-clothing', 'lous', 'butcher').map((p) => <PlaceRow key={p.id} place={p} onOpen={open} />)}</Card></section>
-      <section><Heading>At the north end of 100 Avenue</Heading>{pick('whissellville').map((p) => <FeatureCard key={p.id} place={p} />)}</section>
-      <section><Heading>Look for the giant weather vane</Heading>{pick('tractor-museum').map((p) => <FeatureCard key={p.id} place={p} />)}</section>
-      <section><Heading>Culture and history</Heading><Card className="divide-y divide-line overflow-hidden">{pick('pioneer-museum', 'theatre', 'art-club', 'library').map((p) => <PlaceRow key={p.id} place={p} onOpen={open} />)}</Card></section>
+      {town.explore.map(({ title, as, ids }, i) => {
+        const list = pick(...ids)
+        if (!list.length) return null
+        return (
+          <Fragment key={title}>
+            <section><Heading>{title}</Heading>{as === 'cards' ? <div className="carousel -mx-4 px-4">{list.map((p) => <PlaceCard key={p.id} place={p} />)}</div> : as === 'feature' ? list.map((p) => <FeatureCard key={p.id} place={p} />) : <Card className="divide-y divide-line overflow-hidden">{list.map((p) => <PlaceRow key={p.id} place={p} onOpen={open} {...(p.rural ? { note: `${p.address}. ${p.locality}` } : {})} />)}</Card>}</section>
+            {i === 0 && <section><Heading>Collections</Heading><div className="carousel -mx-4 px-4">{collections.map((c) => <CollectionCard key={c.id} collection={c} />)}</div></section>}
+          </Fragment>
+        )
+      })}
 
       <section>
         <Heading>Saved for later</Heading>
@@ -63,7 +70,7 @@ export function ExploreScreen({ onCategory }: { onCategory: (c: CategoryId) => v
         )}
       </section>
       <SuggestPlace />
-      <p className="text-small text-muted">{places.length} places in the Town of Westlock so far. Places without a licensed photo are drawn.</p>
+      <p className="text-small text-muted">{places.length} places in and near {town.name} so far. Places out in the county say so. Places without a licensed photo are drawn.</p>
     </Screen>
   )
 }

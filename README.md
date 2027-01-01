@@ -21,7 +21,8 @@ React 19, TypeScript, Tailwind CSS 4 and Vite. Mobile first.
 
 | Path | What it holds |
 | --- | --- |
-| `src/data/places.json` | The Westlock directory, with sources |
+| `src/data/places-<town>.json` | Each town's directory, with sources |
+| `src/data/towns.ts` | The towns, and how to add another |
 | `src/data/westlock-map.json` | The map, built from OpenStreetMap by `scripts/fetch-map.mjs` |
 | `src/api.ts`, `src/state.tsx` | The connection to Supabase, and what the app knows |
 | `src/screens/` | Every screen |

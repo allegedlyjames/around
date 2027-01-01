@@ -16,7 +16,7 @@ const items: { route: ScreenName; label: string; icon: IconName | null }[] = [
   { route: 'profile', label: 'Profile', icon: 'profile' },
 ]
 
-const parent: Partial<Record<Route['screen'], ScreenName>> = { activity: 'friends', friend: 'friends', notifications: 'friends', moderation: 'profile', console: 'profile', passport: 'profile', 'sign-in': 'profile', 'sign-up': 'profile', forgot: 'profile', privacy: 'profile', terms: 'profile', help: 'profile', collection: 'explore' }
+const parent: Partial<Record<Route['screen'], ScreenName>> = { activity: 'friends', person: 'friends', people: 'friends', notifications: 'friends', moderation: 'profile', console: 'profile', passport: 'profile', settings: 'profile', 'sign-in': 'profile', 'sign-up': 'profile', forgot: 'profile', privacy: 'profile', terms: 'profile', help: 'profile', collection: 'explore' }
 
 export function AppShell({ route, children }: { route: Route; children: ReactNode }) {
   const { me, unread, incoming } = useApp()

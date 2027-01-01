@@ -1,21 +1,28 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { accountsReady, AppError, arrival, forgetSession, hasSession, removePhotos, rpc, shrink, signOut as endSession, upload, visit } from './api'
-import { badges, updateBadges } from './data/badges'
+import { badges, forTown, updateBadges } from './data/badges'
 import { updatePlaces } from './data/places'
-import type { Audience, BadgeDefinition, CheckIn, Comment, Person } from './data/types'
+import { openTown, town } from './data/towns'
+import type { Audience, BadgeDefinition, CategoryId, CheckIn, Comment, Person } from './data/types'
 
 export const NAME_MAX = 24
-export const BIO_MAX = 80
+export const BIO_MAX = 160
 export const RECENT_MINUTES = 180
 
-export interface Me extends Person { onboarded: boolean; adult: boolean; joined: string; mayor_opt_in: boolean; muted: string[]; moderator: boolean }
+forTown(town.id)
+
+export type Part = 'about' | 'town' | 'friends' | 'saved' | 'picks' | 'badges' | 'words'
+export interface Links { website?: string; instagram?: string; facebook?: string }
+export interface PlaceList { id: string; title: string; audience: Audience; places: string[] }
+export interface Asked { username: string; at: string; person: Person | null }
+export interface Me extends Person { cover: string | null; town: string; discoverable: boolean; shows: Record<Part, Audience>; interests: string[]; favourite_kinds: CategoryId[]; favourite_places: string[]; links: Links; onboarded: boolean; adult: boolean; joined: string; mayor_opt_in: boolean; muted: string[]; moderator: boolean }
 export type NoticeKind = 'request' | 'accepted' | 'like' | 'comment' | 'helpful' | 'mayor' | 'correction'
 export interface Notice { id: number; kind: NoticeKind; actor: Person | null; place: string | null; at: string; read: boolean }
 export interface Spot { id: string; lat: number; lon: number; at: string }
 export interface Rating { stars: number; count: number }
 interface Row { id: string; user_id: string; place_id: string; audience: Audience; caption: string; created_at: string; photo: string | null; likes: number; liked: boolean; comments: Comment[] }
-interface Remote { profile: Me; saved: string[]; friends: Person[]; incoming: Person[]; blocked: Person[]; points: number; badges: Record<string, string>; mine: Row[]; theirs: Row[]; notifications: Notice[]; sharing: string | null; nearby: Spot[] }
+interface Remote { profile: Me; saved: string[]; friends: Person[]; incoming: Person[]; outgoing: Asked[]; picks: string[]; lists: PlaceList[]; blocked: Person[]; points: number; badges: Record<string, string>; mine: Row[]; theirs: Row[]; notifications: Notice[]; sharing: string | null; nearby: Spot[] }
 
 const toCheckIn = (r: Row): CheckIn => ({ id: r.id, personId: r.user_id, placeId: r.place_id, at: r.created_at, audience: r.audience, caption: r.caption, photo: r.photo, likes: r.likes, liked: r.liked, comments: r.comments })
 
@@ -45,6 +52,10 @@ interface AppState {
   saved: string[]
   friends: Person[]
   incoming: Person[]
+  outgoing: Asked[]
+  /** Places you recommend. */
+  picks: string[]
+  lists: PlaceList[]
   blocked: Person[]
   points: number
   earned: Record<string, string>
@@ -103,7 +114,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      setRemote(await rpc<Remote>('my_state'))
+      const next = await rpc<Remote>('my_state')
+      /* The town belongs to the account, so a new phone opens the right one. */
+      if (openTown(next.profile.town)) return
+      setRemote(next)
       setStatus('in')
       fresh.current = Date.now()
     } catch (e) {
@@ -183,6 +197,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     saved,
     friends: remote?.friends ?? [],
     incoming: remote?.incoming ?? [],
+    outgoing: remote?.outgoing ?? [],
+    picks: remote?.picks ?? [],
+    lists: remote?.lists ?? [],
     blocked: remote?.blocked ?? [],
     points: remote?.points ?? 0,
     earned: remote?.badges ?? {},

@@ -6,7 +6,7 @@ import { go } from '../router'
 import { useApp } from '../state'
 import { BadgeArt } from './BadgeArt'
 import { Icon } from './Icons'
-import { listNames, SignInCard } from './cards'
+import { audienceIcon, listNames, SignInCard } from './cards'
 import { Cover } from './Photo'
 import { AvatarStack, Button, Segmented, Sheet } from './ui'
 
@@ -28,6 +28,8 @@ export function CheckInSheet({ place, onClose }: { place: Place; onClose: () => 
   }, [photo])
   const [won, setWon] = useState<{ points: number; badges: BadgeDefinition[] } | null>(null)
   const people = app.peopleAt(place.id)
+  /* Only for people who chose to be found, and never for somewhere they're sleeping. The server checks both. */
+  const open = !!app.me?.discoverable && place.category !== 'stay'
 
   if (!app.me) {
     return <Sheet title="Check in" onClose={onClose}><div onClick={onClose}><SignInCard title="Check-ins need an account" body={`Sign up to check in at ${place.name} and start your passport.`} /></div></Sheet>
@@ -45,7 +47,7 @@ export function CheckInSheet({ place, onClose }: { place: Place; onClose: () => 
             <path d="m17.5 24.5 4.5 4.5 8.5-9.5" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <p role="status" className="mt-2 text-title font-bold text-balance">{place.name}<span className="block text-body font-normal text-muted">{isNew ? 'Your first time here. A new stamp is in your passport.' : 'Good to see you back.'}</span></p>
-          <p className="mt-2 flex items-center gap-1.5 text-small text-muted"><Icon name={audience === 'private' ? 'lock' : 'friends'} size={16} />{audience === 'private' ? 'Only you can see it' : 'Your approved friends can see it'}</p>
+          <p className="mt-2 flex items-center gap-1.5 text-small text-muted"><Icon name={audienceIcon[audience]} size={16} />{audience === 'private' ? 'Only you can see it' : audience === 'friends' ? 'Your approved friends can see it' : 'Friends see it now. Everyone else, from tomorrow'}</p>
         </div>
         <div className="flex items-center justify-between rounded-control bg-canvas px-4 py-3"><span className="font-semibold">{won.points ? `+${won.points} points` : 'No points this time'}</span><span className="text-small text-muted">{won.points ? `${app.points} in total` : 'Points come once a day per place'}</span></div>
         {won.badges.length > 0 && (
@@ -98,8 +100,8 @@ export function CheckInSheet({ place, onClose }: { place: Place; onClose: () => 
       )}
       <div>
         <p className="mb-1.5 font-semibold">Who can see this?</p>
-        <Segmented label="Who can see this?" value={audience} onChange={setAudience} options={[{ value: 'private', label: 'Only me' }, { value: 'friends', label: 'Approved friends' }]} />
-        <p className="mt-2 text-small font-semibold">{audience === 'private' ? 'Nobody else will see this check-in.' : app.friends.length ? `Your ${app.friends.length === 1 ? '1 approved friend' : `${app.friends.length} approved friends`} will see where and when. So will friends you approve in the next 30 days.` : "You haven't approved any friends yet, so nobody sees this for now. Friends you approve in the next 30 days will."}</p>
+        <Segmented label="Who can see this?" value={audience} onChange={setAudience} options={[{ value: 'private', label: 'Only me' }, { value: 'friends', label: open ? 'Friends' : 'Approved friends' }, ...(open ? [{ value: 'members' as const, label: 'Everyone' }] : [])]} />
+        <p className="mt-2 text-small font-semibold">{audience === 'private' ? 'Nobody else will see this check-in.' : audience === 'members' ? 'Friends see where and when now. From tomorrow, anyone signed in who opens your profile sees the place, the day and what you wrote, never the time or the photo.' : app.friends.length ? `Your ${app.friends.length === 1 ? '1 approved friend' : `${app.friends.length} approved friends`} will see where and when. So will friends you approve in the next 30 days.` : "You haven't approved any friends yet, so nobody sees this for now. Friends you approve in the next 30 days will."}</p>
         <p className="mt-1 text-small text-muted">Check in while you're there. Your phone's location isn't sent, and hidden location details are removed from photos.</p>
       </div>
       {problem && <p role="alert" className="rounded-control bg-canvas p-3 font-semibold text-danger">{problem}</p>}

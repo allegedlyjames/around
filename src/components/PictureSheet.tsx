@@ -4,6 +4,7 @@ import { AppError, forgetPictures, upload } from '../api'
 import type { Place } from '../data/types'
 import { useApp } from '../state'
 import { Icon } from './Icons'
+import { ProfileCover } from './ProfileCover'
 import { Avatar, Button, Sheet } from './ui'
 
 interface View { x: number; y: number; z: number }
@@ -28,7 +29,7 @@ function hold(v: View, image: ImageBitmap, ratio: number): View {
 }
 
 /** Pick or take a picture, move and zoom it, then save. */
-export function PictureSheet({ kind, place, onClose }: { kind: 'avatar' | 'place'; place?: Place; onClose: () => void }) {
+export function PictureSheet({ kind, place, onClose }: { kind: 'avatar' | 'cover' | 'place'; place?: Place; onClose: () => void }) {
   const { me, act } = useApp()
   const [image, setImage] = useState<ImageBitmap | null>(null)
   const [view, setView] = useState<View>(START)
@@ -38,8 +39,8 @@ export function PictureSheet({ kind, place, onClose }: { kind: 'avatar' | 'place
   const [problem, setProblem] = useState('')
   const canvas = useRef<HTMLCanvasElement>(null)
   const fingers = useRef(new Map<number, { x: number; y: number }>())
-  const ratio = kind === 'avatar' ? 1 : 1.5
-  const [w, h] = kind === 'avatar' ? [512, 512] : [1200, 800]
+  const [w, h] = kind === 'avatar' ? [512, 512] : kind === 'cover' ? [1280, 576] : [1200, 800]
+  const ratio = w / h
 
   useEffect(() => { if (image && canvas.current) draw(canvas.current, image, view) }, [image, view])
   useEffect(() => () => image?.close(), [image])
@@ -82,7 +83,7 @@ export function PictureSheet({ kind, place, onClose }: { kind: 'avatar' | 'place
     const blob = await new Promise<Blob | null>((done) => { canvas.current?.toBlob(done, 'image/jpeg', 0.85) })
     const ok = blob && await act(async () => {
       try { await upload(kind, blob, place ? { place: place.id, credit } : {}) } catch (e) { setProblem(e instanceof AppError && e.message !== 'signed-out' ? e.message : 'That took too long. Try again.'); throw e }
-    }, kind === 'avatar' ? 'Your new picture is up' : "Thanks. It shows once it's been checked.")
+    }, kind !== 'place' ? (kind === 'avatar' ? 'Your new picture is up' : 'Your new cover is up') : "Thanks. It shows once it's been checked.")
     setBusy(false)
     if (ok) onClose()
   }
@@ -95,7 +96,7 @@ export function PictureSheet({ kind, place, onClose }: { kind: 'avatar' | 'place
     </div>
   )
   return (
-    <Sheet title={kind === 'avatar' ? 'Your picture' : `Photo of ${place?.name ?? ''}`} onClose={onClose}>
+    <Sheet title={kind === 'avatar' ? 'Your picture' : kind === 'cover' ? 'Your cover' : `Photo of ${place?.name ?? ''}`} onClose={onClose}>
       {image ? (
         <>
           <canvas
@@ -108,7 +109,7 @@ export function PictureSheet({ kind, place, onClose }: { kind: 'avatar' | 'place
           <label className="flex items-center gap-3 text-small font-semibold"><Icon name="minus" size={18} /><input type="range" min={1} max={4} step={0.01} value={view.z} aria-label="Zoom" onChange={(e: ChangeEvent<HTMLInputElement>) => setView((v) => hold({ ...v, z: Number(e.target.value) }, image, ratio))} className="h-11 min-w-0 flex-1 accent-[var(--role-action)]" /><Icon name="plus" size={18} /></label>
           <p className="-mt-2 text-center text-small text-muted">Drag to move. Pinch or slide to zoom.</p>
         </>
-      ) : kind === 'avatar' && me ? <span className="mx-auto"><Avatar person={me} size={176} ring={false} /></span> : <p className="text-muted">Only send photos you took, or have permission to share. Someone from around checks each one before it shows.</p>}
+      ) : kind === 'avatar' && me ? <span className="mx-auto"><Avatar person={me} size={176} ring={false} /></span> : kind === 'cover' && me ? <span className="block aspect-[20/9] overflow-hidden rounded-card"><ProfileCover path={me.cover} seed={me.id} /></span> : <p className="text-muted">Only send photos you took, or have permission to share. Someone from around checks each one before it shows.</p>}
       {choose}
       {image && kind === 'place' && (
         <>
@@ -117,8 +118,10 @@ export function PictureSheet({ kind, place, onClose }: { kind: 'avatar' | 'place
         </>
       )}
       {problem && <p role="alert" className="rounded-control bg-canvas p-3 font-semibold text-danger">{problem}</p>}
-      {image && <Button block disabled={busy} onClick={() => void save()}>{busy ? 'Checking and saving…' : kind === 'avatar' ? 'Save picture' : 'Send for review'}</Button>}
+      {image && <Button block disabled={busy} onClick={() => void save()}>{busy ? 'Checking and saving…' : kind === 'avatar' ? 'Save picture' : kind === 'cover' ? 'Save cover' : 'Send for review'}</Button>}
       {!image && kind === 'avatar' && me?.avatar && <Button block variant="secondary" disabled={busy} onClick={() => { setBusy(true); void act(() => forgetPictures('avatar'), 'Picture removed').then((ok) => { setBusy(false); if (ok) onClose() }) }}>Remove picture</Button>}
+      {!image && kind === 'cover' && me?.cover && <Button block variant="secondary" disabled={busy} onClick={() => { setBusy(true); void act(() => forgetPictures('cover'), 'Cover removed').then((ok) => { setBusy(false); if (ok) onClose() }) }}>Remove cover</Button>}
+      {kind === 'cover' && <p className="text-small text-muted">Anyone who can open your profile sees it. Without one, a piece of your town's map shows.</p>}
       {kind === 'avatar' && <p className="text-small text-muted">Friends see it, and so does anyone reading a review or tip you write. Without one, your drawn portrait shows.</p>}
     </Sheet>
   )

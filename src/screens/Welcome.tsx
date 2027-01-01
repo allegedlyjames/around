@@ -36,7 +36,7 @@ export function Welcome({ onSignUp, onSignIn }: { onSignUp: () => void; onSignIn
       <div className="relative flex w-full max-w-sm flex-col items-center text-center">
         <h1><Wordmark height={60} /></h1>
         <Tagline className="mt-3 text-[min(1.1875rem,4.6vw)] font-medium whitespace-nowrap" />
-        <p className="mt-2 text-small text-on-brand-muted">Now in Westlock, Alberta</p>
+        <p className="mt-2 text-small text-on-brand-muted">Now in Westlock and Barrhead, Alberta</p>
         <button type="button" onClick={onSignUp} className="mt-5 min-h-13 w-full rounded-control bg-surface text-title font-bold text-action active:bg-canvas">Create an account</button>
         <button type="button" onClick={onSignIn} className="mt-2 min-h-12 w-full rounded-control border border-on-brand-muted font-semibold">Sign in</button>
       </div>

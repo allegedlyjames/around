@@ -108,7 +108,7 @@ const home = () => encodeURIComponent(window.location.origin + window.location.p
 export const hasSession = () => accountsReady && (session ??= read()) !== null
 
 /** true: signed in at once. false: they must confirm their email first. */
-export const signUp = async (email: string, password: string) => accept(await call<Tokens>(`/auth/v1/signup?redirect_to=${home()}`, { email, password, data: { adult: true } }))
+export const signUp = async (email: string, password: string, town: string) => accept(await call<Tokens>(`/auth/v1/signup?redirect_to=${home()}`, { email, password, data: { adult: true, town } }))
 export const resend = (email: string) => call(`/auth/v1/resend?redirect_to=${home()}`, { type: 'signup', email })
 export const signIn = async (email: string, password: string) => { accept(await call<Tokens>('/auth/v1/token?grant_type=password', { email, password })) }
 export const forgot = (email: string) => call(`/auth/v1/recover?redirect_to=${home()}`, { email })
@@ -143,17 +143,17 @@ async function file(path: string, init: RequestInit) {
 }
 /* Every picture goes through a server function that checks it, redraws it without hidden data, and picks its name. */
 const UPLOAD = '/functions/v1/upload'
-export async function upload(kind: 'avatar' | 'place' | 'check_in', picture: Blob, extra: Record<string, string> = {}) {
+export async function upload(kind: 'avatar' | 'cover' | 'place' | 'check_in', picture: Blob, extra: Record<string, string> = {}) {
   const res = await file(`${UPLOAD}?${new URLSearchParams({ kind, ...extra }).toString()}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: picture })
   return ((await res.json()) as { path: string }).path
 }
-export const forgetPictures = (what: 'avatar' | 'everything') => file(`${UPLOAD}?what=${what}`, { method: 'DELETE' })
+export const forgetPictures = (what: 'avatar' | 'cover' | 'everything') => file(`${UPLOAD}?what=${what}`, { method: 'DELETE' })
 export const avatarUrl = (path: string) => `${URL_}${FILES}/public/avatars/${encodeURIComponent(path)}`
 /** Moderators only; the storage rules check. */
-export const dropFile = (bucket: 'avatars' | 'place-photos', path: string) => file(`${FILES}/${bucket}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: [path] }) })
+export const dropFile = (bucket: 'avatars' | 'covers' | 'place-photos', path: string) => file(`${FILES}/${bucket}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: [path] }) })
 export const removePhotos = (paths: string[]) => file(`${FILES}/photos`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: paths }) })
 const opened = new Map<string, Promise<string>>()
-export function openPhoto(path: string, bucket: 'photos' | 'place-photos' = 'photos'): Promise<string> {
+export function openPhoto(path: string, bucket: 'photos' | 'place-photos' | 'covers' = 'photos'): Promise<string> {
   let url = opened.get(path)
   if (!url) {
     url = file(`${FILES}/authenticated/${bucket}/${path}`, {}).then((r) => r.blob()).then((b) => URL.createObjectURL(b))

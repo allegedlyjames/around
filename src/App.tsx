@@ -6,7 +6,8 @@ import { CheckInSheet } from './components/CheckInSheet'
 import { TownArt } from './components/TownMap'
 import { Button, EmptyState, ErrorState, Sheet } from './components/ui'
 import { Mark } from './components/Brand'
-import { collections, placeById, toMap } from './data/places'
+import { everyCollection, placeById, toMap } from './data/places'
+import { town } from './data/towns'
 import type { CategoryId } from './data/types'
 import { go, useRoute } from './router'
 import type { Route } from './router'
@@ -14,7 +15,7 @@ import { Forgot, NewPassword, ProfileSetup, SignIn, SignUp } from './screens/Acc
 import { BadgesScreen } from './screens/BadgesScreen'
 import { CheckInScreen } from './screens/CheckInScreen'
 import { CollectionScreen, ExploreScreen } from './screens/ExploreScreen'
-import { FriendScreen, FriendsScreen } from './screens/FriendsScreen'
+import { FriendsScreen } from './screens/FriendsScreen'
 import { Help, Mail, Privacy, Terms } from './screens/Legal'
 import { ConsoleScreen } from './screens/ConsoleScreen'
 import { ModerationScreen } from './screens/ModerationScreen'
@@ -22,7 +23,10 @@ import { NotificationsScreen } from './screens/NotificationsScreen'
 import { MapScreen } from './screens/MapScreen'
 import { Onboarding } from './screens/Onboarding'
 import { PlaceScreen } from './screens/PlaceScreen'
-import { PassportScreen, ProfileScreen } from './screens/ProfileScreen'
+import { PeopleScreen } from './screens/PeopleScreen'
+import { PersonScreen } from './screens/PersonScreen'
+import { WhatsNew } from './screens/WhatsNew'
+import { PassportScreen, ProfileScreen, SettingsScreen } from './screens/ProfileScreen'
 import { Welcome } from './screens/Welcome'
 import { useApp } from './state'
 
@@ -39,7 +43,7 @@ function LocateSheet({ onClose, onFound }: { onClose: () => void; onFound: (at: 
       ({ coords }) => {
         const at = toMap(coords.latitude, coords.longitude)
         setBusy(false)
-        if (Math.hypot(at.x, at.y) > 6000) return setProblem("You're outside Westlock, so the map will stay on the town.")
+        if (Math.hypot(at.x, at.y) > 6000) return setProblem(`You're outside ${town.name}, so the map will stay on the town.`)
         onFound(at)
       },
       (e) => {
@@ -61,7 +65,7 @@ function LocateSheet({ onClose, onFound }: { onClose: () => void; onFound: (at: 
 
 export function App() {
   const route = useRoute()
-  const { status, problem, me, friends, toast, refresh, signOut } = useApp()
+  const { status, problem, me, toast, refresh, signOut } = useApp()
   const [category, setCategory] = useState<CategoryId | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [checkingIn, setCheckingIn] = useState<string | null>(null)
@@ -96,6 +100,8 @@ export function App() {
       case 'activity': return <FriendsScreen key={r.screen} view={r.screen} />
       case 'badges': return <BadgesScreen />
       case 'profile': return <ProfileScreen />
+      case 'people': return me ? <PeopleScreen /> : <Missing />
+      case 'settings': return me ? <SettingsScreen /> : <Missing />
       case 'passport': return <PassportScreen />
       case 'notifications': return <NotificationsScreen />
       case 'moderation': return me?.moderator ? <ModerationScreen /> : <Missing />
@@ -107,12 +113,9 @@ export function App() {
         const place = placeById(r.id)
         return place ? <PlaceScreen key={place.id} place={place} onCheckIn={() => setCheckingIn(place.id)} onShowMap={() => { setCategory(null); setSelected(place.id); go('map') }} /> : <Missing />
       }
-      case 'friend': {
-        const friend = friends.find((f) => f.id === r.id)
-        return friend ? <FriendScreen key={friend.id} friend={friend} /> : <Missing />
-      }
+      case 'person': return me ? <PersonScreen key={r.id} id={r.id} /> : <Missing />
       case 'collection': {
-        const collection = collections.find((c) => c.id === r.id)
+        const collection = everyCollection.find((c) => c.id === r.id)
         return collection ? <CollectionScreen key={collection.id} collection={collection} /> : <Missing />
       }
       default: return <MapScreen category={category} setCategory={setCategory} selected={selected} setSelected={setSelected} onCheckIn={setCheckingIn} here={here} onLocate={() => setLocating(true)} />
@@ -123,6 +126,7 @@ export function App() {
     <AppShell route={route}>
       {screen(route)}
       {checkInPlace && <CheckInSheet key={checkInPlace.id} place={checkInPlace} onClose={() => setCheckingIn(null)} />}
+      {me && <WhatsNew />}
       {locating && <LocateSheet onClose={() => setLocating(false)} onFound={(at) => { setHere(at); setLocating(false) }} />}
     </AppShell>,
   )

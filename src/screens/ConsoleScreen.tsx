@@ -10,7 +10,8 @@ import { MapMarker } from '../components/MapMarker'
 import { MiniMap } from '../components/TownMap'
 import { Avatar, Button, Card, ErrorState, FounderMark, IconButton, LoadingRows, Sheet } from '../components/ui'
 import { badges } from '../data/badges'
-import { categories, placeById, places, toLatLon, toMap } from '../data/places'
+import { town, townNamed } from '../data/towns'
+import { categories, placeById, places, toLatLon } from '../data/places'
 import type { BadgeDefinition, CategoryId, Person, Place } from '../data/types'
 import { back } from '../router'
 import { timeAgo, useApp } from '../state'
@@ -64,12 +65,13 @@ function PinPicker({ at, onMove }: { at: { x: number; y: number }; onMove: (at: 
 function PlaceEditor({ place, from, onDone, onClose }: { place?: Place | undefined; from?: Suggestion | undefined; onDone: () => void; onClose: () => void }) {
   const { act } = useApp()
   const [f, setF] = useState({ name: place?.name ?? from?.name ?? '', category: place?.category ?? from?.category ?? ('food' as CategoryId), kind: place?.kind ?? '', address: place?.address ?? from?.address ?? '', about: place?.about ?? '', phone: place?.phone ?? '', website: place?.website ?? '', hours: (place?.hours ?? []).join('\n') })
-  const [at, setAt] = useState(place ? { x: place.x, y: place.y } : toMap(54.1524, -113.8605))
+  const [at, setAt] = useState(place ? { x: place.x, y: place.y } : town.home)
   const [open, setOpen] = useState(true)
+  const [rural, setRural] = useState(place ? place.locality !== townNamed(place.town)?.name : false)
   const text = (k: keyof typeof f) => ({ value: f[k], onChange: (e: ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value }) })
   const save = (e: SyntheticEvent) => {
     e.preventDefault()
-    void act(() => rpc('admin_save_place', { place: place?.id ?? null, suggestion: from?.id ?? null, data: { ...f, hours: f.hours.split('\n').filter((h) => h.trim()), ...toLatLon(at.x, at.y), check_ins: open } }), place ? 'Place updated' : 'Place added').then((ok) => ok && onDone())
+    void act(() => rpc('admin_save_place', { place: place?.id ?? null, suggestion: from?.id ?? null, data: { ...f, hours: f.hours.split('\n').filter((h) => h.trim()), ...toLatLon(at.x, at.y), check_ins: open, town: place?.town ?? town.id, rural } }), place ? 'Place updated' : 'Place added').then((ok) => ok && onDone())
   }
   return (
     <Sheet title={place ? 'Edit place' : 'Add a place'} onClose={onClose}>
@@ -84,6 +86,7 @@ function PlaceEditor({ place, from, onDone, onClose }: { place?: Place | undefin
         <Field label="Phone" type="tel" maxLength={20} {...text('phone')} />
         <Field label="Website" type="url" maxLength={190} hint="Starts with https://" {...text('website')} />
         <label className="font-semibold">Hours, one line each<textarea rows={3} value={f.hours} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setF({ ...f, hours: e.target.value })} className={area} /></label>
+        <Check label={`It's outside town, in the ${town.county}.`} on={rural} set={setRural} />
         <Check label="People can check in here. Turn off for schools, clinics, shelters or anywhere sensitive." on={open} set={setOpen} />
         <Button type="submit" block>{place ? 'Save changes' : 'Add to the map'}</Button>
       </form>
@@ -103,7 +106,7 @@ function Reason({ title, body, confirm, onClose, onConfirm }: { title: string; b
   )
 }
 
-interface Account extends Person { joined: string; paused: string | null; moderator: boolean; today: number; reports: number }
+interface Account extends Person { cover: string | null; town: string; joined: string; paused: string | null; moderator: boolean; today: number; reports: number }
 function People() {
   const { act } = useApp()
   const [search, setSearch] = useState('')
@@ -116,7 +119,7 @@ function People() {
     if (!open) return
     void act(async () => {
       const old = await rpc<string | null>('admin_set_person', { who: open.id, change: what, reason })
-      if (old) await dropFile('avatars', old).catch(() => undefined)
+      if (old) await dropFile(what === 'remove cover' ? 'covers' : 'avatars', old).catch(() => undefined)
     }, 'Done').then(() => { setOpen(null); setPausing(false); void load() })
   }
   const row = 'flex min-h-14 w-full items-center px-4 text-left font-semibold active:bg-canvas'
@@ -138,6 +141,7 @@ function People() {
             <div className="divide-y divide-line overflow-hidden rounded-card border border-line">
               <button type="button" className={row} onClick={() => change(open.moderator ? 'remove moderator' : 'add moderator')}>{open.moderator ? 'Remove as moderator' : 'Make moderator'}</button>
               {open.avatar && <button type="button" className={row} onClick={() => change('remove picture')}>Remove their picture</button>}
+              {open.cover && <button type="button" className={row} onClick={() => change('remove cover')}>Remove their cover</button>}
               {open.paused ? <button type="button" className={row} onClick={() => change('restore')}>Restore account</button> : <button type="button" className={`${row} text-danger`} onClick={() => setPausing(true)}>Pause account</button>}
             </div>
           )}

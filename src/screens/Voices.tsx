@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
 import { accountsReady, rpc, visit } from '../api'
-import { BlankRow, Heading, ReportSheet } from '../components/cards'
+import { BlankRow, Heading, listNames, ReportSheet } from '../components/cards'
 import type { Reportable } from '../components/cards'
 import { Icon } from '../components/Icons'
-import { Avatar, Button, Card, FounderMark, IconButton, Sheet } from '../components/ui'
-import type { Author, Place } from '../data/types'
+import { Avatar, AvatarStack, Button, Card, FounderMark, IconButton, Sheet } from '../components/ui'
+import type { Author, Person, Place } from '../data/types'
 import { go } from '../router'
 import { dayAgo, useApp } from '../state'
 
@@ -16,6 +16,8 @@ interface Page {
   mayor: { mine: boolean; by: Author; days: number | null } | null
   been: boolean
   my_days: number
+  picks: number
+  pickers: Person[]
 }
 
 const face = (by: Author, size: number) => <Avatar person={by} size={size} ring={false} />
@@ -23,7 +25,7 @@ const Row5 = ({ n }: { n: number }) => <span role="img" aria-label={`${n} out of
 
 /** Everything people have said about a place: mayor, tips, reviews and corrections. */
 export function Voices({ place, onCheckIn }: { place: Place; onCheckIn: () => void }) {
-  const { me, act, checkIns, loadRatings, say } = useApp()
+  const { me, act, picks, checkIns, loadRatings, say } = useApp()
   const [page, setPage] = useState<Page | null>(null)
   const [failed, setFailed] = useState(false)
   const [form, setForm] = useState<'review' | 'tip' | 'correction' | null>(null)
@@ -38,6 +40,12 @@ export function Voices({ place, onCheckIn }: { place: Place; onCheckIn: () => vo
   useEffect(() => { void load() }, [load, me?.id, checkIns.length])
 
   const mine = page?.reviews.find((r) => r.mine)
+  const picked = picks.includes(place.id)
+  const recommend = () => {
+    if (!me) return go('sign-up')
+    if (!picked && !page?.been) return say('Check in here first, then recommend it.')
+    void run(() => rpc('set_pick', { place: place.id, keep: !picked }), picked ? 'No longer recommended' : 'Recommended')
+  }
   const run = (work: () => Promise<unknown>, done?: string) => act(work, done).then(async (ok) => { await Promise.all([load(), loadRatings()]); return ok })
   const start = (what: 'review' | 'tip' | 'correction') => {
     if (!me) return go('sign-up')
@@ -76,6 +84,11 @@ export function Voices({ place, onCheckIn }: { place: Place; onCheckIn: () => vo
   if (accountsReady && failed) return <section><Heading>Reviews and tips</Heading><p className="text-muted">These couldn't be loaded.</p><Button variant="secondary" className="mt-3" onClick={() => void load()}>Try again</Button></section>
   return (
     <>
+      <section className="flex items-center gap-3 rounded-card border border-line bg-surface p-3.5">
+        {page && page.pickers.length > 0 && <AvatarStack people={page.pickers} size={34} max={3} />}
+        <p className="min-w-0 flex-1 text-small"><strong className="block text-body">{page?.pickers.length ? `${listNames(page.pickers)} ${page.pickers.length === 1 ? 'recommends' : 'recommend'} this` : page?.picks ? `${page.picks} ${page.picks === 1 ? 'person recommends' : 'people recommend'} this` : 'Worth a visit?'}</strong><span className="text-muted">{page?.picks ? (page.pickers.length && page.picks > page.pickers.length ? `${page.picks} recommendations in all` : 'Everyone counted has checked in here.') : 'Nobody has recommended it yet.'}</span></p>
+        <Button variant={picked ? 'primary' : 'secondary'} aria-pressed={picked} className="min-h-11 shrink-0 px-3.5" onClick={recommend}><Icon name="heart" size={18} filled={picked} />{picked ? 'Recommended' : 'Recommend'}</Button>
+      </section>
       <section>
         <Heading action={<Button variant="secondary" className="min-h-11" onClick={() => start('review')}>{mine ? 'Edit yours' : 'Write a review'}</Button>}>Reviews</Heading>
         {page?.reviews.length ? <Card className="overflow-hidden"><ul className="divide-y divide-line">{page.reviews.map((r) => line(r, <span className="mt-2 block"><Row5 n={r.stars} /></span>, 'review', () => rpc('delete_review', { place: place.id })))}</ul></Card> : <BlankRow art="typewriter" title="No reviews yet" body={page?.been ? "You've been here. What was it like?" : 'Only people who have checked in here can review it.'} />}
@@ -91,7 +104,7 @@ export function Voices({ place, onCheckIn }: { place: Place; onCheckIn: () => vo
           <Heading>Mayor</Heading>
           <div className="flex items-center gap-4 rounded-card bg-brand p-4 text-on-brand">
             {page?.mayor ? face(page.mayor.by, 64) : <span className="grid size-16 shrink-0 place-items-center rounded-full border-2 border-dashed border-on-brand-muted"><Icon name="star" size={28} /></span>}
-            <div className="min-w-0"><p className="text-title font-bold">{page?.mayor ? (page.mayor.mine ? "You're the mayor" : page.mayor.by.name) : 'No mayor yet'}</p><p className="text-small text-on-brand-muted">{page?.mayor ? (page.mayor.days ? `${page.mayor.days} different days in the last 30. Only you see that number.` : 'Around more than anyone else this month.') : 'Goes to whoever visits on the most days in a month, from 3 days up.'}{me && !page?.mayor?.mine && page && page.my_days > 0 && ` You're at ${page.my_days}.`}{me && !me.mayor_opt_in && ' You can take part from your profile.'}</p></div>
+            <div className="min-w-0"><p className="text-title font-bold">{page?.mayor ? (page.mayor.mine ? "You're the mayor" : page.mayor.by.name) : 'No mayor yet'}</p><p className="text-small text-on-brand-muted">{page?.mayor ? (page.mayor.days ? `${page.mayor.days} different days in the last 30. Only you see that number.` : 'Around more than anyone else this month.') : 'Goes to whoever visits on the most days in a month, from 3 days up.'}{me && !page?.mayor?.mine && page && page.my_days > 0 && ` You're at ${page.my_days}.`}{me && !me.mayor_opt_in && ' You can take part in Settings.'}</p></div>
           </div>
         </section>
       )}
