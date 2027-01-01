@@ -17,7 +17,10 @@ nwr[name][~"^(amenity|shop|tourism|leisure|historic|office|craft|healthcare)$"~"
 relation[boundary=administrative][name="${town.name}"](${box});
 );out geom;`
 
-async function ask() {
+/* Named parks, golf courses and campgrounds out in the county, for places that aren't in town. */
+const far = `[out:json][timeout:120];nwr[name][~"^(leisure|tourism|boundary)$"~"^(park|golf_course|nature_reserve|camp_site|protected_area)$"](around:32000,${town.lat},${town.lon});out tags center;`
+
+async function ask(query) {
   for (const host of ['https://overpass-api.de', 'https://overpass.private.coffee', 'https://overpass.kumi.systems']) {
     try {
       const res = await fetch(`${host}/api/interpreter`, { method: 'POST', body: new URLSearchParams({ data: query }), headers: { 'User-Agent': 'around-app map build (github.com/allegedlyjames/around)' } })
@@ -35,7 +38,7 @@ const xy = (p) => [Math.round((p.lon - LON) * kx), Math.round((LAT - p.lat) * ky
 const thin = (pts, min) => pts.filter((p, i) => i === 0 || i === pts.length - 1 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) >= min)
 const path = (geom, close, min = 3) => { const p = thin(geom.map(xy), min); return p.length < 2 ? '' : `M${p.map((q) => q.join(' ')).join('L')}${close ? 'z' : ''}` }
 
-const { elements } = await ask()
+const { elements } = await ask(query)
 const map = { park: '', wood: '', water: '', stream: '', campus: '', building: '', rail: '', main: '', street: '', service: '', trail: '', labels: [] }
 const pois = []
 const streets = new Map()
@@ -71,4 +74,6 @@ mkdirSync('src/data', { recursive: true })
 writeFileSync(`src/data/${town.id}-map.json`, JSON.stringify({ source: 'OpenStreetMap contributors, ODbL', fetched: new Date().toISOString().slice(0, 10), lat: LAT, lon: LON, ...map }))
 writeFileSync(`scripts/osm-places-${town.id}.json`, JSON.stringify(pois, null, 0).replaceAll('},{', '},\n{'))
 writeFileSync(`scripts/osm-streets-${town.id}.json`, JSON.stringify(lines))
+const around = (await ask(far)).elements.map((e) => ({ osm: `${e.type}/${e.id}`, lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon, name: e.tags.name, kind: e.tags.leisure ?? e.tags.tourism ?? e.tags.boundary }))
+writeFileSync(`scripts/osm-county-${town.id}.json`, JSON.stringify(around).replaceAll('},{', '},\n{'))
 console.log(Object.fromEntries(Object.entries(map).map(([k, v]) => [k, v.length])), 'places', pois.length)
