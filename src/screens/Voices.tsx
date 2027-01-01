@@ -35,7 +35,8 @@ export function Voices({ place, onCheckIn }: { place: Place; onCheckIn: () => vo
 
   const load = useCallback(async () => {
     if (!accountsReady) return
-    try { setPage(await visit<Page>('place_page', { place: place.id })); setFailed(false) } catch { setFailed(true) }
+    try { /* A server that hasn't been updated yet leaves the newer parts out. */
+      setPage({ ...{ picks: 0, pickers: [] }, ...(await visit<Page>('place_page', { place: place.id })) }); setFailed(false) } catch { setFailed(true) }
   }, [place.id])
   useEffect(() => { void load() }, [load, me?.id, checkIns.length])
 

@@ -16,7 +16,8 @@ export const placeById = (id: string): Place | undefined => byId.get(id)
 /** The same, but only if it is still on the map. */
 export const listed = (id: string): Place[] => { const p = byId.get(id); return p && !p.hidden ? [p] : [] }
 
-type Change = Pick<Place, 'id' | 'town' | 'locality' | 'name' | 'category' | 'lat' | 'lon' | 'checked'> & { kind: string | null; about: string | null; address: string | null; phone: string | null; website: string | null; hours: string[] | null; hidden: boolean }
+/* Copies kept on a phone from before there were towns have neither town nor locality. */
+type Change = Partial<Pick<Place, 'town' | 'locality'>> & Pick<Place, 'id' | 'name' | 'category' | 'lat' | 'lon' | 'checked'> & { kind: string | null; about: string | null; address: string | null; phone: string | null; website: string | null; hours: string[] | null; hidden: boolean }
 /** Lays the founder's live changes and approved photos over the directory that ships with the app. */
 export function updatePlaces(changes: Change[], photos: Record<string, { path: string; credit: string }[]>) {
   for (const c of changes) {
@@ -25,7 +26,7 @@ export function updatePlaces(changes: Change[], photos: Record<string, { path: s
     const edited = c.kind !== null
     byId.set(c.id, {
       ...(old ?? { pin: 'exact' as const, source: '', about: '', kind: '', address: '' }),
-      id: c.id, town: c.town, locality: c.locality, name: c.name, category: c.category, lat: c.lat, lon: c.lon, checked: c.checked, hidden: c.hidden, status: edited ? 'local' : old?.status ?? 'local',
+      id: c.id, town: c.town ?? old?.town ?? 'westlock', locality: c.locality ?? old?.locality ?? 'Westlock', name: c.name, category: c.category, lat: c.lat, lon: c.lon, checked: c.checked, hidden: c.hidden, status: edited ? 'local' : old?.status ?? 'local',
       ...(edited ? { kind: c.kind ?? '', about: c.about ?? '', address: c.address ?? '', phone: c.phone ?? undefined, website: c.website ?? undefined, hours: c.hours?.length ? c.hours : undefined, hoursNote: undefined } : {}),
       ...put(c.lat, c.lon),
     } as Place)
