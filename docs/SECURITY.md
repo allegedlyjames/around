@@ -32,6 +32,6 @@ checker hostile files. Both run on every push.
 - **Badges that give away a visit** (one place, a kind of place, a date, a time of day) show only to their owner.
 - **Friend requests** never say whether an account exists. The waiting list shows what was typed. Asking again after a decline does nothing for 30 days.
 - **Copying the member list** is slowed by `private.pace()`: 40 lookups a minute and 500 a day per account, 20 results a search, at least two letters. It counts lookups and doesn't keep what was searched. Someone with many accounts could still collect public profiles slowly.
-- **Covers** go through the same upload function as other pictures (checked, redrawn, metadata gone) into a private bucket. The storage rule lets someone load a cover only if they may open that profile. A copy already on a phone can last about a day.
+- **Covers** go through the same upload function as other pictures (checked, redrawn, metadata gone) into a private bucket. The storage rule lets someone load a cover only if they may open that profile. Private pictures are stored as `no-store`, so the delivery network keeps no copy. One already on someone's screen stays until they close the app.
 - **Links** must be `https`, can't contain an `@`, and open with `noreferrer nofollow`. We don't check where they lead.
 
