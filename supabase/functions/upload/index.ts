@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
     if (!slot.ok) return reply(400, { code: given.code, message: given.code === 'P0001' ? given.message : 'That picture could not be added.' })
 
     const picture = clean(body, jpeg)
-    /* Private pictures are never kept by the delivery network, so hiding or removing one works at once. */
+    /* Private pictures shouldn't be kept by the delivery network. The app also asks at a new address each time. */
     const saved = await store(`${given.bucket}/${given.path}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': given.bucket === 'avatars' ? 'max-age=86400' : 'no-store', 'x-upsert': 'false' }, body: picture })
     if (!saved.ok) throw new Error(`storage said ${saved.status}`)
     const done = await rpc('finish_upload', { file: given.path }, SERVICE, SERVICE)

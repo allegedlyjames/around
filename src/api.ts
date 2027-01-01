@@ -156,7 +156,8 @@ const opened = new Map<string, Promise<string>>()
 export function openPhoto(path: string, bucket: 'photos' | 'place-photos' | 'covers' = 'photos'): Promise<string> {
   let url = opened.get(path)
   if (!url) {
-    url = file(`${FILES}/authenticated/${bucket}/${path}`, {}).then((r) => r.blob()).then((b) => URL.createObjectURL(b))
+    /* The delivery network keeps a copy for whoever loaded it before. A new address each time sends the question back to the access rules. */
+    url = file(`${FILES}/authenticated/${bucket}/${path}?at=${Date.now()}`, {}).then((r) => r.blob()).then((b) => URL.createObjectURL(b))
     url.catch(() => opened.delete(path))
     opened.set(path, url)
   }
