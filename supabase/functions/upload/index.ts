@@ -1,7 +1,7 @@
 /*
   The only way a picture gets into around.
-  POST   ?kind=avatar | check_in | place&place=<id>&credit=<name>   body: a JPEG
-  DELETE ?what=avatar | everything
+  POST   ?kind=avatar | cover | check_in | place&place=<id>&credit=<name>   body: a JPEG
+  DELETE ?what=avatar | cover | everything
   The service key stays in this function's environment. It is never sent anywhere else.
 */
 import jpeg from 'npm:jpeg-js@0.4.4'
@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
     const ask = new URL(req.url).searchParams
 
     if (req.method === 'DELETE') {
-      const res = await rpc('forget_files', { who: user.id, everything: ask.get('what') === 'everything' }, SERVICE, SERVICE)
+      const res = await rpc('forget_files', { who: user.id, everything: ask.get('what') === 'everything', what: ask.get('what') === 'cover' ? 'cover' : 'avatar' }, SERVICE, SERVICE)
       if (!res.ok) throw new Error('forget_files failed')
       const files = (await res.json()) as { bucket: string; path: string }[]
       for (const bucket of new Set(files.map((f) => f.bucket))) await store(bucket, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: files.filter((f) => f.bucket === bucket).map((f) => f.path) }) })
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
       throw new Error('finish_upload failed')
     }
     const old = (await done.json()) as string | null
-    if (old) await store('avatars', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: [old] }) })
+    if (old) await store(given.bucket, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: [old] }) })
     return reply(200, { path: given.path })
   } catch (e) {
     if (e instanceof BadPicture) return reply(415, { message: "That file isn't a picture around can use. Try another one." })

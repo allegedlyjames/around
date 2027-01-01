@@ -9,12 +9,13 @@ export interface Place {
   kind: string
   address: string
   locality: string
+  town: string
   about: string
   lat: number
   lon: number
   /** approximate: placed along the street from its address, within about a block. */
   pin: 'exact' | 'approximate'
-  /** official: from the owner or the Town. mapped: OpenStreetMap. listed: a public listing only. local: confirmed open by the around team in Westlock. */
+  /** official: from the owner or the Town. mapped: OpenStreetMap. listed: a public listing only. local: confirmed open by the around team. */
   status: 'official' | 'mapped' | 'listed' | 'local'
   source: string
   checked: string
@@ -31,6 +32,8 @@ export interface Place {
   /** Metres east and south of the centre of the map. */
   x: number
   y: number
+  /** Outside the drawn map, out in the county. */
+  rural: boolean
 }
 
 export type HairStyle = 'waves' | 'curls' | 'bun' | 'beanie' | 'bob' | 'scarf' | 'crop'
@@ -58,7 +61,8 @@ export interface Person {
   founder?: boolean
 }
 
-export type Audience = 'friends' | 'private'
+/** members: everyone signed in, from the next day, without the time. */
+export type Audience = 'members' | 'friends' | 'private'
 
 export interface CheckIn {
   id: string
@@ -79,6 +83,7 @@ export interface Author { name: string | null; look: number; avatar?: string | n
 export interface Comment { id: string; mine: boolean; by: Author; text: string; at: string }
 
 export interface Collection {
+  town: string
   id: string
   title: string
   description: string
@@ -92,7 +97,7 @@ export type BadgeShape = 'round' | 'hex' | 'arch' | 'shield' | 'diamond' | 'scal
 export type BadgeRule = { target: number } & (
   | { kind: 'checkins' | 'distinct' | 'days' | 'weeks' | 'categories' | 'seasons' | 'company' | 'photos' | 'friends' | 'saves' | 'reviews' | 'tips' | 'helpful' | 'comments' | 'likes' | 'corrections' | 'mayor' | 'founder' }
   | { kind: 'places' | 'same_place'; category: CategoryId }
-  | { kind: 'place'; place: string }
+  | { kind: 'place'; place: string; also?: string[] }
   | { kind: 'any_of'; places: string[] }
   | { kind: 'hours'; from: number; to: number }
   | { kind: 'weekday'; days: number[] }
@@ -105,10 +110,14 @@ export interface BadgeDefinition {
   name: string
   description: string
   unlock: string
+  /** How it reads in Barrhead, when it belongs to one place. */
+  barrhead?: string
   category: 'Firsts' | 'Exploration' | 'Coming back' | 'Seasons' | 'Food and drink' | 'Shops' | 'Outdoors' | 'Recreation' | 'Culture' | 'Community' | 'Rare finds'
   rarity: Rarity
   hidden?: boolean
   paused?: boolean
+  /** Can't be earned in the town you're in. */
+  elsewhere?: boolean
   shape: BadgeShape
   scene: string
   rule: BadgeRule

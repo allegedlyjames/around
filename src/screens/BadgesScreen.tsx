@@ -27,7 +27,7 @@ export function BadgesScreen() {
   useEffect(() => { if (me) rpc<Record<string, number>>('badge_progress').then(setCounts, () => undefined) }, [me?.id, checkIns.length]) // eslint-disable-line
   const progress = (b: BadgeDefinition): Progress => ({ value: won[b.id] ? b.rule.target : counts[b.id] ?? 0, target: b.rule.target, ...(won[b.id] ? { unlockedAt: won[b.id] } : {}) })
   const [open, setOpen] = useState<BadgeDefinition | null>(null)
-  const all = badges.filter((b) => won[b.id] || (b.id !== 'founder' && !b.paused)).map((badge) => ({ badge, p: progress(badge) }))
+  const all = badges.filter((b) => won[b.id] || (b.id !== 'founder' && !b.paused && !b.elsewhere)).map((badge) => ({ badge, p: progress(badge) }))
   const earned = all.filter((b) => b.p.unlockedAt).sort((a, b) => (b.p.unlockedAt ?? '').localeCompare(a.p.unlockedAt ?? ''))
   const locked = all.filter((b) => !b.p.unlockedAt)
   const next = [...locked].filter((b) => !b.badge.hidden).sort((a, b) => b.p.value / b.p.target - a.p.value / a.p.target || a.p.target - b.p.target)[0]

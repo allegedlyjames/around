@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent, WheelEvent } from 'react'
-import map from '../data/westlock-map.json'
+import { town } from '../data/towns'
 import type { Person, Place } from '../data/types'
 import { categoryColour, MapMarker } from './MapMarker'
 import { timeAgo } from '../state'
 import { Avatar, AvatarStack, IconButton } from './ui'
 
 /*
-  Westlock, drawn from OpenStreetMap data that ships with the app. Units are metres from the
+  The town, drawn from OpenStreetMap data that ships with the app. Units are metres from the
   centre of town. No map server is contacted, so nobody else learns where you are looking.
 */
 interface View { x: number; y: number; z: number }
-const HOME: View = { x: -330, y: -170, z: 0.27 }
+const map = town.map
+const HOME: View = { ...town.home, z: 0.27 }
 const BOX = { x: -3300, y: -2300, w: 6200, h: 4700 }
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const settle = (v: View): View => ({ x: clamp(v.x, -2100, 1800), y: clamp(v.y, -1700, 1100), z: clamp(v.z, 0.12, 1.6) })
@@ -83,7 +84,9 @@ function ring(places: Place[]) {
 type Rect = [number, number, number, number]
 const hit = (a: Rect, b: Rect) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 
-export function TownMap({ places, peopleAt, selected, onSelect, bottomInset, here, onLocate, sharing }: { sharing: { who: Person; at: string; x: number; y: number }[]; places: Place[]; peopleAt: (id: string) => Person[]; selected: string | null; onSelect: (id: string | null) => void; bottomInset: number; here: { x: number; y: number } | null; onLocate: () => void }) {
+export function TownMap({ places: all, peopleAt, selected, onSelect, bottomInset, here, onLocate, sharing }: { sharing: { who: Person; at: string; x: number; y: number }[]; places: Place[]; peopleAt: (id: string) => Person[]; selected: string | null; onSelect: (id: string | null) => void; bottomInset: number; here: { x: number; y: number } | null; onLocate: () => void }) {
+  /* Places out in the county are in the lists, but this map only covers the town. */
+  const places = useMemo(() => all.filter((p) => !p.rural), [all])
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 390, h: 500 })
   const [view, setView] = useState<View>(() => { const p = places.find((q) => q.id === selected); return p ? { x: p.x, y: p.y, z: 0.7 } : HOME })
@@ -178,7 +181,7 @@ export function TownMap({ places, peopleAt, selected, onSelect, bottomInset, her
   }
 
   return (
-    <div ref={box} role="region" aria-label="Map of Westlock" className="absolute inset-0 overflow-hidden bg-map-land">
+    <div ref={box} role="region" aria-label={`Map of ${town.name}`} className="absolute inset-0 overflow-hidden bg-map-land">
       <div
         className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing"
         onPointerDown={(e: PointerEvent<HTMLDivElement>) => {
